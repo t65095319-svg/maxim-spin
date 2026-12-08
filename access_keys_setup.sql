@@ -25,6 +25,9 @@ create table if not exists public.access_key_devices (
 alter table public.access_keys enable row level security;
 alter table public.access_key_devices enable row level security;
 
+revoke all on public.access_keys, public.access_key_devices from anon;
+grant select, insert, update, delete on public.access_keys, public.access_key_devices to authenticated;
+
 drop policy if exists "owner manages access keys" on public.access_keys;
 create policy "owner manages access keys" on public.access_keys
   for all to authenticated
