@@ -265,8 +265,8 @@ let uiMode=safeGet('maxim_ui_mode','normal');
 function applyUiMode(mode){uiMode=mode==='animation'?'animation':'normal';document.body.classList.toggle('ui-animation',uiMode==='animation');const b=$('uiModeToggle');if(b){b.textContent=uiMode==='animation'?'◈ NORMAL MODE':'✨ ANIMATION MODE';b.setAttribute('aria-pressed',String(uiMode==='animation'))}safeSet('maxim_ui_mode',uiMode)}
 $('uiModeToggle')?.addEventListener('click',()=>applyUiMode(uiMode==='animation'?'normal':'animation'));
 applyUiMode(uiMode);
-function settingsTable(){return isUser?'user_app_settings':'app_settings'}
-function saveSetting(row){return isUser?sb.from('user_app_settings').upsert(row,{onConflict:'owner_id,key'}):sb.from(settingsTable()).upsert(row)}
+function settingsTable(){return isUser?'user_app_settings':'admin_app_settings'}
+function saveSetting(row){return sb.from(settingsTable()).upsert(row,{onConflict:'owner_id,key'})}
 
 function msg(t){$('status').textContent=t}
 let ttAccounts=[];try{const storedAccounts=JSON.parse(safeGet('maxim_tiktok_accounts','[]'));ttAccounts=Array.isArray(storedAccounts)?storedAccounts:[]}catch(e){console.warn('Invalid saved TikTok accounts:',e)}let ttActive=safeGet('maxim_tiktok_active','');
