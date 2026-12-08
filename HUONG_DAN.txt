@@ -79,3 +79,24 @@ LƯU Ý VỀ PHẠM VI HIỆN TẠI
 - Chưa bật cổng nhập key cho người dùng cuối trong toàn bộ website; do đó chưa được coi là đã khóa mọi lượt truy cập website bằng key.
 - Thu hồi key được áp dụng ở lần xác thực tiếp theo. Muốn ngắt phiên đang mở ngay lập tức, cần bổ sung kiểm tra định kỳ hoặc quản lý session ở backend.
 - Không chia sẻ key SUPER ADMIN, mật khẩu Supabase hoặc secret/service_role key.
+
+
+PHẦN 5 — ĐĂNG KÝ USER CÓ DUYỆT (BẢN NHIỀU TÀI KHOẢN)
+1. Mở Supabase > SQL Editor > New query.
+2. Mở file user_approval_setup.sql trong GitHub, sao chép toàn bộ và chạy.
+3. Trong Supabase > Authentication > Providers > Email:
+   - Bật Allow new users to sign up.
+   - Tắt Confirm email nếu muốn người dùng đăng ký bằng username không cần email thật.
+   - Tên đăng nhập được ánh xạ nội bộ thành username@users.maximspin.local; người dùng chỉ cần nhớ username và mật khẩu.
+4. Giữ kín tài khoản SUPER ADMIN. Người dùng mới mở link:
+   https://t65095319-svg.github.io/maxim-spin/?view=user
+5. Người dùng tự đăng ký username + password. Trigger trong Supabase tự tạo trạng thái pending.
+6. SUPER ADMIN đăng nhập link ADMIN như trước, vào MAXIM OWNER CONTROL > YÊU CẦU ĐĂNG KÝ CHỜ DUYỆT, nhấn DUYỆT hoặc TỪ CHỐI.
+7. Người dùng đăng nhập lại hoặc nhấn KIỂM TRA TRẠNG THÁI DUYỆT. Chỉ trạng thái approved mới mở ứng dụng.
+8. Dữ liệu participants, gifts, spins và app_settings được phân vùng theo auth.uid() bằng RLS; tài khoản thường chỉ đọc/ghi dữ liệu của chính mình.
+
+LƯU Ý
+- Chạy migration này sau supabase_setup.sql và sau khi các hàm public.is_admin() / public.is_super_admin() đã tồn tại.
+- Không bật email confirmation nếu dùng username giả lập như hướng dẫn; nếu bật, Supabase sẽ yêu cầu xác nhận email không có thật.
+- Các bản ghi cũ chưa có owner_id sẽ vẫn thuộc phạm vi quản trị viên; không tự động chuyển cho tài khoản người dùng mới.
+- LIVE DISPLAY công khai cũ chưa được chuyển sang cơ chế token theo từng user trong migration này. Không dùng link display công khai cho dữ liệu riêng của người dùng cho đến khi cấu hình chia sẻ LIVE riêng được bổ sung.
