@@ -37,8 +37,7 @@ create or replace function public.maxim_record_gift(
 ) returns void
 language plpgsql
 set search_path = public
-as $
-declare
+as $\ndeclare
  v_participant_id uuid;
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
