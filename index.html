@@ -154,7 +154,7 @@ async function showApprovalState(){
  if(error){$('userAuthMessage').textContent='Chưa cài migration tài khoản người dùng: '+error.message;return}
  $('userAuthMessage').textContent=data?.status==='approved'?'Tài khoản đã được duyệt. Đang mở MAXIM SPIN...':data?.status==='rejected'?'Yêu cầu bị từ chối. '+(data.rejection_reason||'Liên hệ chủ hệ thống.'):'Tài khoản đang CHỜ SUPER ADMIN DUYỆT.';
  $('userCheckApproval').classList.remove('hidden');$('userSignOut').classList.remove('hidden');
- if(data?.status==='approved'){ $('userAuth').classList.add('hidden');$('userApp').classList.remove('hidden');$('userApp').appendChild($('app'));$('app').classList.remove('hidden');$('ownerSettings')?.classList.add('hidden');$('tiktokAccounts')?.classList.add('hidden');$('copyDisplay')?.classList.add('hidden');$('roleLabel')?.classList.add('hidden');await load();renderThemes(); }
+ if(data?.status==='approved'){ $('userAuth').classList.add('hidden');$('userApp').classList.remove('hidden');$('userApp').appendChild($('app'));$('app').classList.remove('hidden');$('ownerSettings')?.classList.add('hidden');$('tiktokAccounts')?.classList.add('hidden');$('copyDisplay')?.classList.add('hidden');$('roleLabel')?.classList.add('hidden');await load();renderThemes();subscribe(); }
 }
 async function loadPendingUsers(){
  if(role!=='SUPER ADMIN')return;
