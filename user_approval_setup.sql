@@ -66,10 +66,22 @@ drop policy if exists "admin insert spins" on public.spins;
 drop policy if exists "public read app settings" on public.app_settings;
 drop policy if exists "admin manage app settings" on public.app_settings;
 
+-- A pending/rejected/blocked account cannot read or modify any tenant app data.
+create or replace function public.maxim_is_approved()
+returns boolean language sql stable security definer set search_path = ''
+as $
+  select exists (
+    select 1 from public.user_approvals u
+    where u.user_id = auth.uid() and u.status = 'approved'
+  );
+$;
+revoke all on function public.maxim_is_approved() from public;
+grant execute on function public.maxim_is_approved() to authenticated;
+
 -- Only approved users can access their own rows. Admins can manage all rows.
 drop policy if exists "tenant participants select" on public.participants;
 create policy "tenant participants select" on public.participants for select to authenticated
- using (owner_id = auth.uid() or public.is_admin());
+ using ((owner_id = auth.uid() and public.maxim_is_approved()) or public.is_admin());
 drop policy if exists "tenant participants insert" on public.participants;
 create policy "tenant participants insert" on public.participants for insert to authenticated
  with check (owner_id = auth.uid() or public.is_admin());
