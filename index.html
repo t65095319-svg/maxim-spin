@@ -36,6 +36,97 @@ body.ui-animation .theme.active{animation:maximGlow 2s ease-in-out infinite alte
 @keyframes maximGlow{from{filter:drop-shadow(0 0 2px var(--a))}to{filter:drop-shadow(0 0 12px var(--a))}}
 @keyframes maximRing{to{transform:rotate(360deg)}}
 @keyframes maximHub{0%,100%{box-shadow:0 0 16px var(--glow)}50%{box-shadow:0 0 32px var(--glow),0 0 55px color-mix(in srgb,var(--a) 28%,transparent)}}
+
+/* PLUSH / KAWAII ART DIRECTION — ANIMATION MODE is a complete visual skin */
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Nunito:wght@400;600;700;800;900&display=swap');
+body.ui-animation{
+ --bg:#17171d;--panel:#26252d;--line:#514b55;--a:#8ee6df;--b:#f29aa8;--text:#fff8ee;--muted:#c7bfc4;--glow:#8ee6df66;
+ background:
+ radial-gradient(ellipse at 16% 12%,#51434b88 0,transparent 32%),
+ radial-gradient(ellipse at 85% 78%,#244e5280 0,transparent 34%),
+ linear-gradient(145deg,#17171d,#242129 58%,#172629);
+ background-size:180% 180%;font-family:'Baloo 2','Nunito','Trebuchet MS',cursive;letter-spacing:.15px
+}
+body.ui-animation header{
+ background:#201e25eF;border-bottom:2px solid #62565d;padding:17px 4vw;
+ box-shadow:0 8px 28px #0005
+}
+body.ui-animation .logo{font-family:'Baloo 2',cursive;font-size:27px;letter-spacing:1px;text-shadow:2px 3px 0 #0008}
+body.ui-animation .logo b{color:#8ee6df;text-shadow:0 0 12px #8ee6df99,2px 3px 0 #0008}
+body.ui-animation .tag{font-family:'Nunito',sans-serif;letter-spacing:2.5px;color:#e8bfc5}
+body.ui-animation h1,body.ui-animation h2,body.ui-animation h3{
+ font-family:'Baloo 2',cursive;letter-spacing:.4px;color:#fff4e8;text-shadow:1px 2px 0 #0007
+}
+body.ui-animation h1{font-size:clamp(30px,4vw,46px)}
+body.ui-animation h2{font-size:22px}
+body.ui-animation .panel{
+ background:linear-gradient(145deg,#302d36f2,#24232bf5);
+ border:2px solid #514951;border-radius:26px;padding:20px;
+ box-shadow:0 12px 0 #100f14,0 18px 34px #0006,inset 0 1px 0 #ffffff18;
+ backdrop-filter:blur(10px)
+}
+body.ui-animation .panel p{font-family:'Nunito',sans-serif;line-height:1.65}
+body.ui-animation input,body.ui-animation select{
+ font-family:'Nunito',sans-serif;font-weight:800;color:#fff8ee;
+ background:#191920;border:2px solid #5b535d;border-radius:16px;padding:13px 15px;
+ box-shadow:inset 0 3px 8px #0006
+}
+body.ui-animation input:focus,body.ui-animation select:focus{
+ border-color:#8ee6df;box-shadow:0 0 0 4px #8ee6df26, inset 0 3px 8px #0006
+}
+body.ui-animation button{
+ font-family:'Baloo 2',cursive;font-size:16px;font-weight:800;letter-spacing:.5px;
+ color:#22212a;background:linear-gradient(145deg,#b9fff3,#7dd4cf);
+ border:2px solid #e3fff9;border-radius:17px;padding:11px 18px;
+ box-shadow:0 5px 0 #3e7777,0 9px 17px #0005;transition:transform .18s,box-shadow .18s,filter .18s
+}
+body.ui-animation button:hover{transform:translateY(-3px);box-shadow:0 8px 0 #3e7777,0 13px 20px #0006}
+body.ui-animation button:active{transform:translateY(2px);box-shadow:0 2px 0 #3e7777}
+body.ui-animation button.secondary{
+ color:#fff5ec;background:linear-gradient(145deg,#61515f,#423b49);border-color:#867080;box-shadow:0 5px 0 #28232d,0 8px 15px #0005
+}
+body.ui-animation button.danger{
+ color:#fff6f2;background:linear-gradient(145deg,#d77e8d,#a94f69);border-color:#f3b4bf;box-shadow:0 5px 0 #71394d,0 8px 15px #0005
+}
+body.ui-animation .item,body.ui-animation .stat,body.ui-animation .theme{
+ background:linear-gradient(145deg,#34313a,#24232b);border:2px solid #514a54;border-radius:19px;
+ box-shadow:0 4px 0 #17151c
+}
+body.ui-animation .item{padding:11px 12px}
+body.ui-animation .item img{width:44px;height:44px;border:2px solid #8ee6df}
+body.ui-animation .item small,body.ui-animation .muted{color:#c9bec7}
+body.ui-animation .stat{padding:15px;border-radius:21px}
+body.ui-animation .stat strong{font-family:'Baloo 2',cursive;font-size:30px;color:#8ee6df}
+body.ui-animation .wheel-shell:before{
+ inset:-12px;border:7px solid #e9c9b9;
+ box-shadow:0 0 0 5px #66515b,0 0 0 10px #29242d,0 0 30px #8ee6df55,inset 0 0 20px #000
+}
+body.ui-animation .pointer{border-top-color:#f4c4a9;filter:drop-shadow(0 4px 0 #513a42)}
+body.ui-animation canvas{filter:drop-shadow(0 0 18px #8ee6df66)}
+body.ui-animation .hub{
+ background:radial-gradient(circle at 35% 25%,#fff9ed,#f1c9b8 72%);
+ border:7px solid #51414b;color:#493944;
+ font-family:'Baloo 2',cursive;font-size:clamp(13px,2vw,19px);
+ box-shadow:0 0 0 4px #f4d8c7,0 0 25px #f4b6c466
+}
+body.ui-animation .winner{
+ font-family:'Baloo 2',cursive;color:#ffc5cf;
+ text-shadow:2px 3px 0 #5c3447,0 0 18px #f29aa877
+}
+body.ui-animation .theme{font-family:'Nunito',sans-serif;color:#fff8ee}
+body.ui-animation .theme.active{border-color:#8ee6df;box-shadow:0 0 0 3px #8ee6df35,0 5px 0 #3e7777}
+body.ui-animation #uiModeToggle{font-family:'Baloo 2',cursive;border-radius:20px}
+body.ui-animation .list{scrollbar-color:#74616e #24232b}
+body.ui-animation .panel h2::after{content:'  ✦';color:#f2aab8;font-size:.8em}
+@media(max-width:600px){
+ body.ui-animation header{align-items:flex-start;gap:8px;padding:13px}
+ body.ui-animation .logo{font-size:22px}
+ body.ui-animation #uiModeToggle{font-size:13px;padding:8px 10px}
+ body.ui-animation .panel{padding:15px;border-radius:22px}
+ body.ui-animation .stats{gap:6px}
+ body.ui-animation .stat{padding:10px}
+}
+
 @media(prefers-reduced-motion:reduce){body.ui-animation,body.ui-animation *{animation:none!important;transition:none!important}}
 </style></head>
 <body>
