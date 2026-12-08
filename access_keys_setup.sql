@@ -26,13 +26,13 @@ alter table public.access_keys enable row level security;
 alter table public.access_key_devices enable row level security;
 
 -- Remove any older permissive policies before installing the owner-only policies.
-do $
+do $$
 declare p record;
 begin
  for p in select schemaname,tablename,policyname from pg_policies
   where schemaname='public' and tablename in ('access_keys','access_key_devices')
  loop execute format('drop policy if exists %I on %I.%I',p.policyname,p.schemaname,p.tablename); end loop;
-end $;
+end $$;
 
 revoke all on public.access_keys, public.access_key_devices from anon;
 grant select, insert, update, delete on public.access_keys, public.access_key_devices to authenticated;
