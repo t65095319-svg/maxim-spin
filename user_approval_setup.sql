@@ -116,7 +116,7 @@ create policy "tenant spins insert" on public.spins for insert to authenticated 
 create policy "tenant spins update" on public.spins for update to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin()) with check((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
 create policy "tenant spins delete" on public.spins for delete to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
 
-create policy "super admin only app settings" on public.app_settings for all to authenticated using(private.is_super_admin()) with check(private.is_super_admin());
+create policy "admin app settings" on public.app_settings for all to authenticated using(public.is_admin()) with check(public.is_admin());
 create policy "tenant user settings select" on public.user_app_settings for select to authenticated using(owner_id=auth.uid() and public.maxim_is_approved());
 create policy "tenant user settings insert" on public.user_app_settings for insert to authenticated with check(owner_id=auth.uid() and public.maxim_is_approved());
 create policy "tenant user settings update" on public.user_app_settings for update to authenticated using(owner_id=auth.uid() and public.maxim_is_approved()) with check(owner_id=auth.uid() and public.maxim_is_approved());
