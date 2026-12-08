@@ -128,6 +128,35 @@ body.ui-animation .panel h2::after{content:'  ✦';color:#f2aab8;font-size:.8em}
  body.ui-animation .stat{padding:10px}
 }
 
+
+/* MYSTIC BLOSSOM — theme skin based on the user's waterfall/cherry-blossom video */
+body.ui-mystic{
+ --bg:#101a2a;--panel:#172536;--line:#53677b;--a:#f2a9cb;--b:#bca5e8;--text:#f4f5ff;--muted:#c0c8d8;--glow:#f2a9cb66;
+ background:
+ radial-gradient(ellipse at 50% 7%,#e5c6f044 0,transparent 27%),
+ radial-gradient(ellipse at 15% 40%,#8c6d9c55 0,transparent 32%),
+ radial-gradient(ellipse at 83% 48%,#4b91a355 0,transparent 35%),
+ linear-gradient(180deg,#101827 0%,#263c50 48%,#101c2c 100%)!important;
+ background-attachment:fixed!important;color:var(--text)
+}
+body.ui-mystic header{background:#111d2beF;border-bottom:1px solid #71869a;box-shadow:0 8px 30px #050b16a8}
+body.ui-mystic .panel{background:linear-gradient(145deg,#1e3144ed,#111e2def);border:1px solid #6d8495;border-radius:22px;box-shadow:0 14px 38px #050c18a8,inset 0 1px 0 #ffffff20}
+body.ui-mystic h1,body.ui-mystic h2,body.ui-mystic h3{color:#ffe5f1;text-shadow:0 2px 12px #f2a9cb66}
+body.ui-mystic .logo b{color:#f6b8d3;text-shadow:0 0 15px #f2a9cb99}
+body.ui-mystic input,body.ui-mystic select{background:#101c2c;color:#f5f3ff;border-color:#617a90}
+body.ui-mystic button:not(.secondary):not(.danger){background:linear-gradient(120deg,#f5bfd8,#c7b3ef);color:#25233b;box-shadow:0 4px 15px #d9a8d855}
+body.ui-mystic button.secondary{background:linear-gradient(120deg,#314b63,#25384e);color:#f3eaff;border:1px solid #8296ad}
+body.ui-mystic .item,body.ui-mystic .stat,body.ui-mystic .theme{background:linear-gradient(145deg,#24394d,#172638);border-color:#536d83;color:#f5f3ff}
+body.ui-mystic .stat strong{color:#f6b8d3}
+body.ui-mystic .wheel-shell:before{border-color:#f1b8d4;box-shadow:0 0 0 5px #40576d,0 0 34px #e9a9d477,inset 0 0 20px #000}
+body.ui-mystic .pointer{border-top-color:#f8c5dd;filter:drop-shadow(0 3px 5px #101827)}
+body.ui-mystic .hub{background:radial-gradient(circle at 35% 25%,#fff8ff,#dcb8e9 70%);border-color:#465d76;color:#28364d;box-shadow:0 0 0 4px #f4c6df,0 0 26px #f2a9cb88}
+body.ui-mystic .winner{color:#ffd2e6;text-shadow:0 0 18px #f2a9cb99}
+body.ui-mystic .theme.active{border-color:#f2a9cb;box-shadow:0 0 0 2px #f2a9cb55,0 0 20px #f2a9cb44}
+body.ui-mystic.ui-animation{background-size:200% 200%;animation:maximAurora 24s ease-in-out infinite}
+body.ui-mystic.ui-animation .wheel-shell:before{animation:maximRing 24s linear infinite}
+body.ui-mystic.ui-animation .hub{animation:maximHub 4s ease-in-out infinite}
+
 @media(prefers-reduced-motion:reduce){body.ui-animation,body.ui-animation *{animation:none!important;transition:none!important}}
 </style></head>
 <body>
@@ -191,6 +220,7 @@ const themes=[
 {id:'neon-city',name:'Neon City',group:'Gaming',colors:['#f72585','#7209b7','#4361ee','#4cc9f0'],bg:'#10071b',accent:'#f72585'},
 {id:'samurai',name:'Samurai',group:'Anime',colors:['#9d0208','#dc2f02','#03071e','#f48c06'],bg:'#120809',accent:'#ff5a36'},
 {id:'sakura-petal',name:'Hoa Anh Đào',group:'Anime',colors:['#ffb3c6','#ffc8dd','#fb6f92','#cdb4db'],bg:'#1b101a',accent:'#ff8fab'},
+{id:'mystic-blossom',name:'Mystic Blossom • Thác Hoa Đào',group:'Đặc biệt',colors:['#f6b4d0','#c6a4e8','#82c8d1','#536b87'],bg:'#101a2a',accent:'#f2a9cb'},
 {id:'ice',name:'Băng Giá',group:'Hiệu ứng',colors:['#caf0f8','#90e0ef','#48cae4','#0077b6'],bg:'#061722',accent:'#90e0ef'},
 {id:'thunder',name:'Sấm Sét',group:'Hiệu ứng',colors:['#f9c80e','#f86624','#662e9b','#43bccd'],bg:'#100d1e',accent:'#f9c80e'},
 {id:'milky-way',name:'Thiên Hà',group:'Hiệu ứng',colors:['#5a189a','#7b2cbf','#c77dff','#3c096c'],bg:'#0c0618',accent:'#c77dff'},
@@ -245,7 +275,7 @@ function saveTikTokAccounts(){localStorage.setItem('maxim_tiktok_accounts',JSON.
 
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function theme(){return themes.find(t=>t.id===currentTheme)||themes[0]}
-function applyTheme(id){currentTheme=themes.some(t=>t.id===id)?id:'cyber';const t=theme();document.documentElement.style.setProperty('--bg',t.bg);document.documentElement.style.setProperty('--a',t.accent);document.documentElement.style.setProperty('--glow',t.accent+'66');document.body.style.background='radial-gradient(circle at 50% -20%,'+t.colors[0]+'33 0,'+t.bg+' 55%)';renderWheel();if($('themeGrid'))$('themeGrid').querySelectorAll('.theme').forEach(el=>el.classList.toggle('active',el.dataset.id===currentTheme))}
+function applyTheme(id){currentTheme=themes.some(t=>t.id===id)?id:'cyber';const t=theme();document.documentElement.style.setProperty('--bg',t.bg);document.documentElement.style.setProperty('--a',t.accent);document.documentElement.style.setProperty('--glow',t.accent+'66');document.body.classList.toggle('ui-mystic',currentTheme==='mystic-blossom');document.body.style.background=currentTheme==='mystic-blossom'?'':('radial-gradient(circle at 50% -20%,'+t.colors[0]+'33 0,'+t.bg+' 55%)');renderWheel();if($('themeGrid'))$('themeGrid').querySelectorAll('.theme').forEach(el=>el.classList.toggle('active',el.dataset.id===currentTheme))}
 function wheelEntries(){return people.flatMap(p=>Array.from({length:spinMode==='mode3'?Math.floor(Math.max(0,Number(p.coin_balance)||0)/10):1},()=>p))}
 function draw(canvasId,rotation=0){const c=$(canvasId);if(!c)return;const ctx=c.getContext('2d'),w=c.width,center=w/2,r=w*.47,cols=theme().colors,entries=wheelEntries();ctx.clearRect(0,0,w,w);const n=Math.max(entries.length,1),step=Math.PI*2/n;for(let i=0;i<n;i++){const a=rotation+i*step-Math.PI/2;ctx.beginPath();ctx.moveTo(center,center);ctx.arc(center,center,r,a,a+step);ctx.closePath();ctx.fillStyle=cols[i%cols.length];ctx.fill();ctx.strokeStyle='#081323';ctx.lineWidth=5;ctx.stroke();if(entries.length){ctx.save();ctx.translate(center,center);ctx.rotate(a+step/2);ctx.textAlign='right';ctx.fillStyle='#fff';ctx.font='bold 29px system-ui';ctx.shadowColor='#000';ctx.shadowBlur=5;let name=entries[i].name||'Người chơi';if(name.length>17)name=name.slice(0,16)+'…';ctx.fillText(name,r-28,10);ctx.restore()}}if(!entries.length){ctx.fillStyle='#fff';ctx.font='bold 38px system-ui';ctx.textAlign='center';ctx.fillText('THÊM NGƯỜI CHƠI',center,center)}}
 function renderWheel(){draw('wheel',angle);draw('displayWheel',angle)}
