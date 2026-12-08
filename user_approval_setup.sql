@@ -84,11 +84,19 @@ create table if not exists public.user_app_settings(
 );
 alter table public.user_app_settings enable row level security;
 
+-- Separate ADMIN tenants too: do not share wheel theme/mode settings between admins.
+create table if not exists public.admin_app_settings(
+ owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+ key text not null, value jsonb not null default '{}'::jsonb,
+ updated_at timestamptz not null default now(), primary key(owner_id,key)
+);
+alter table public.admin_app_settings enable row level security;
+
 do $$
 declare p record;
 begin
  for p in select schemaname,tablename,policyname from pg_policies
-  where schemaname='public' and tablename in ('participants','gifts','spins','app_settings','user_app_settings','user_approvals')
+  where schemaname='public' and tablename in ('participants','gifts','spins','app_settings','user_app_settings','admin_app_settings','user_approvals')
  loop execute format('drop policy if exists %I on %I.%I',p.policyname,p.schemaname,p.tablename); end loop;
 end $$;
 
@@ -116,15 +124,20 @@ create policy "tenant spins insert" on public.spins for insert to authenticated 
 create policy "tenant spins update" on public.spins for update to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin()) with check((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
 create policy "tenant spins delete" on public.spins for delete to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
 
-create policy "admin app settings" on public.app_settings for all to authenticated using(public.is_admin()) with check(public.is_admin());
+-- Legacy global settings are deliberately closed; each tenant uses its own settings table.
+revoke all on public.app_settings from anon, authenticated;
+create policy "tenant admin settings select" on public.admin_app_settings for select to authenticated using((owner_id=auth.uid() and public.is_admin()) or private.is_super_admin());
+create policy "tenant admin settings insert" on public.admin_app_settings for insert to authenticated with check((owner_id=auth.uid() and public.is_admin()) or private.is_super_admin());
+create policy "tenant admin settings update" on public.admin_app_settings for update to authenticated using((owner_id=auth.uid() and public.is_admin()) or private.is_super_admin()) with check((owner_id=auth.uid() and public.is_admin()) or private.is_super_admin());
+create policy "tenant admin settings delete" on public.admin_app_settings for delete to authenticated using((owner_id=auth.uid() and public.is_admin()) or private.is_super_admin());
 create policy "tenant user settings select" on public.user_app_settings for select to authenticated using(owner_id=auth.uid() and public.maxim_is_approved());
 create policy "tenant user settings insert" on public.user_app_settings for insert to authenticated with check(owner_id=auth.uid() and public.maxim_is_approved());
 create policy "tenant user settings update" on public.user_app_settings for update to authenticated using(owner_id=auth.uid() and public.maxim_is_approved()) with check(owner_id=auth.uid() and public.maxim_is_approved());
 create policy "tenant user settings delete" on public.user_app_settings for delete to authenticated using(owner_id=auth.uid() and public.maxim_is_approved());
 
-revoke all on public.user_approvals,public.participants,public.gifts,public.spins,public.app_settings,public.user_app_settings from anon;
+revoke all on public.user_approvals,public.participants,public.gifts,public.spins,public.app_settings,public.user_app_settings,public.admin_app_settings from anon;
 grant select,update on public.user_approvals to authenticated;
-grant select,insert,update,delete on public.participants,public.gifts,public.spins,public.app_settings,public.user_app_settings to authenticated;
+grant select,insert,update,delete on public.participants,public.gifts,public.spins,public.user_app_settings,public.admin_app_settings to authenticated;
 
  
 -- MODE 3: atomically spend 10 coins and record the real spin.
