@@ -31,6 +31,15 @@ canvas{width:100%;height:100%;border-radius:50%;filter:drop-shadow(0 0 20px var(
 <section id="app" class="hidden">
 <div class="row" style="justify-content:space-between;margin-bottom:16px;flex-wrap:wrap"><div><h1>BẢNG ĐIỀU KHIỂN</h1><div class="muted" id="roleLabel">MAXIM SPIN • ADMIN</div></div><div class="row"><button class="secondary" id="copyDisplay">SAO CHÉP LINK LIVE</button><button class="danger" id="signOut">ĐĂNG XUẤT</button></div></div>
 <div class="grid"><div class="stack">
+<section class="panel stack hidden" id="ownerSettings">
+<h2>👑 MAXIM OWNER CONTROL</h2>
+<p class="muted">Chỉ SUPER ADMIN mới nhìn thấy mục này. Quản lý key truy cập MAXIM SPIN.</p>
+<div class="mode-box"><input id="keyLabel" placeholder="Tên người dùng / ghi chú"><button id="createAccessKey">TẠO ACCESS KEY</button></div>
+<div id="newAccessKey" class="muted"></div>
+<div class="row"><button class="secondary" id="refreshAccessKeys">TẢI DANH SÁCH KEY</button></div>
+<div id="accessKeys" class="list"></div>
+<p class="muted">Thu hồi key sẽ chặn các lần xác thực mới. Bản này chưa có theo dõi thiết bị đang online hoặc khóa phiên tức thì.</p>
+</section>
 <section class="panel stack" id="tiktokAccounts">
 <h2>📡 KẾT NỐI TIKTOK LIVE</h2>
 <p class="muted">Lưu nhiều tài khoản, mỗi lần chỉ chọn một tài khoản hoạt động. Bản này quản lý danh sách và tài khoản đang chọn; tự đọc bình luận/quà cần dịch vụ nhận sự kiện LIVE ở máy chủ.</p>
@@ -122,8 +131,17 @@ if($('prankTarget'))$('prankTarget').innerHTML='<option value="">Chọn người
 if($('displayWinner')&&spins.length){const s=spins[0],clear=s.winner_name==='__CLEAR_PRANK__';$('displayWinner').textContent=clear?'ĐANG CHỜ VÒNG QUAY...':(s.is_prank?'🎭 ':'🏆 ')+s.winner_name;$('displayResultTag').textContent=clear?'CHẾ ĐỘ TROLL ĐÃ TẮT':(s.is_prank?'KẾT QUẢ TROLL — KHÔNG PHẢI KẾT QUẢ THẬT':'KẾT QUẢ QUAY NGẪU NHIÊN')}
 }
 async function load(){if(!sb)return;const [p,g,s,t,m,e]=await Promise.all([sb.from('participants').select('*').order('created_at'),sb.from('gifts').select('*').order('created_at',{ascending:false}).limit(100),sb.from('spins').select('*').order('created_at',{ascending:false}).limit(100),sb.from('app_settings').select('value').eq('key','wheel_theme').maybeSingle(),sb.from('app_settings').select('value').eq('key','spin_mode').maybeSingle(),sb.from('app_settings').select('value').eq('key','free_entries').maybeSingle()]);const err=[p,g,s,t,m,e].find(x=>x.error);if(err){msg('Lỗi tải dữ liệu');console.error(err.error);return}people=p.data||[];gifts=g.data||[];spins=s.data||[];if(t.data?.value?.id)applyTheme(t.data.value.id);spinMode=m.data?.value?.mode||'mode1';freeEntries=e.data?.value||{};if($('spinMode'))$('spinMode').value=spinMode;render();msg('Đã đồng bộ máy chủ')}
-async function checkRole(){const [a,s]=await Promise.all([sb.rpc('is_admin'),sb.rpc('is_super_admin')]);if(a.error||s.error)throw new Error('Chưa kiểm tra được quyền ADMIN. Hãy cập nhật SQL phân quyền trước khi sử dụng.');if(a.data!==true&&s.data!==true)throw new Error('Tài khoản này chưa được cấp quyền ADMIN.');role=s.data===true?'SUPER ADMIN':'ADMIN';$('roleLabel').textContent='MAXIM SPIN • '+role;return true}
-async function enterAdmin(){await checkRole();$('setup').classList.add('hidden');$('login').classList.add('hidden');$('app').classList.remove('hidden');renderThemes();renderTikTokAccounts();await load();subscribe()}
+async function checkRole(){const [a,s]=await Promise.all([sb.rpc('is_admin'),sb.rpc('is_super_admin')]);if(a.error||s.error)throw new Error('Chưa kiểm tra được quyền ADMIN. Hãy cập nhật SQL phân quyền trước khi sử dụng.');if(a.data!==true&&s.data!==true)throw new Error('Tài khoản này chưa được cấp quyền ADMIN.');role=s.data===true?'SUPER ADMIN':'ADMIN';$('roleLabel').textContent='MAXIM SPIN • '+role;if($('ownerSettings'))$('ownerSettings').classList.toggle('hidden',role!=='SUPER ADMIN');return true}
+
+async function sha256Hex(value){const bytes=new TextEncoder().encode(value),hash=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function makeAccessKey(){const bytes=new Uint8Array(18);crypto.getRandomValues(bytes);return 'MAXIM-'+[...bytes].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()}
+async function loadAccessKeys(){
+ if(role!=='SUPER ADMIN')return;
+ const {data,error}=await sb.from('access_keys').select('id,label,is_active,created_at,revoked_at').order('created_at',{ascending:false});
+ if(error){$('accessKeys').textContent='Chưa cài SQL quản lý key: '+error.message;return}
+ $('accessKeys').innerHTML=(data||[]).map(k=>'<div class="item"><div class="grow"><strong>'+safe(k.label||'Không ghi chú')+'</strong><small>'+(k.is_active?'ĐANG HOẠT ĐỘNG':'ĐÃ KHÓA')+' · '+new Date(k.created_at).toLocaleString('vi-VN')+'</small></div>'+(k.is_active?'<button class="danger" data-revoke-key="'+safe(k.id)+'">KHÓA KEY</button>':'<span class="muted">Đã thu hồi</span>')+'</div>').join('')||'<p class="muted">Chưa có key nào.</p>';
+}
+async function enterAdmin(){await checkRole();$('setup').classList.add('hidden');$('login').classList.add('hidden');$('app').classList.remove('hidden');renderThemes();renderTikTokAccounts();await load();if(role==='SUPER ADMIN')await loadAccessKeys();subscribe()}
 function subscribe(){if(!sb||channels.length)return;['participants','gifts','spins','app_settings'].forEach(table=>{const ch=sb.channel('maxim-live-'+table).on('postgres_changes',{event:'*',schema:'public',table},payload=>{if(table==='app_settings'&&payload.new?.key==='wheel_theme'&&payload.new?.value?.id)applyTheme(payload.new.value.id);load()}).subscribe();channels.push(ch)})}
 async function init(url,key){try{sb=window.supabase.createClient(url,key);if(isDisplay){renderThemes();await load();subscribe();return}const {data:{session}}=await sb.auth.getSession();$('setup').classList.add('hidden');if(session){try{await enterAdmin()}catch(e){await sb.auth.signOut();$('login').classList.remove('hidden');msg('Tài khoản chưa đủ quyền');alert(e.message)}}else{$('login').classList.remove('hidden');msg('Đăng nhập ADMIN')}}catch(e){msg('Lỗi kết nối');alert('Không kết nối được: '+e.message)}}
 $('connect')?.addEventListener('click',()=>{const url=$('url').value.trim(),key=$('key').value.trim();if(!url||!key)return alert('Nhập Project URL và public key');localStorage.setItem('ms_url',url);localStorage.setItem('ms_key',key);init(url,key)});
@@ -161,6 +179,23 @@ $('ttRemove')?.addEventListener('click',()=>{
  ttAccounts=ttAccounts.filter(x=>x.username!==a.username);
  if(ttActive===a.username)ttActive='';
  saveTikTokAccounts();
+});
+
+$('createAccessKey')?.addEventListener('click',async()=>{
+ if(role!=='SUPER ADMIN')return alert('Chỉ SUPER ADMIN mới được tạo key.');
+ const raw=makeAccessKey(),hash=await sha256Hex(raw),label=$('keyLabel').value.trim()||'Người dùng';
+ const {error}=await sb.from('access_keys').insert({label,key_hash:hash,is_active:true});
+ if(error)return alert('Không tạo được key. Hãy chạy file access_keys_setup.sql trước. '+error.message);
+ $('newAccessKey').innerHTML='<strong>KEY MỚI (chỉ hiển thị lần này):</strong><br><code>'+safe(raw)+'</code> <button class="secondary" id="copyNewKey">SAO CHÉP</button>';
+ $('copyNewKey')?.addEventListener('click',()=>navigator.clipboard.writeText(raw));
+ $('keyLabel').value='';await loadAccessKeys();
+});
+$('refreshAccessKeys')?.addEventListener('click',loadAccessKeys);
+$('accessKeys')?.addEventListener('click',async e=>{
+ const id=e.target.dataset.revokeKey;if(!id||role!=='SUPER ADMIN')return;
+ if(!confirm('Khóa key này? Người dùng sẽ không thể xác thực key ở lần kiểm tra tiếp theo.'))return;
+ const {error}=await sb.from('access_keys').update({is_active:false,revoked_at:new Date().toISOString()}).eq('id',id);
+ if(error)return alert(error.message);await loadAccessKeys();
 });
 $('refresh')?.addEventListener('click',load);
 $('copyDisplay')?.addEventListener('click',async()=>{const link=location.origin+location.pathname+'?view=display';try{await navigator.clipboard.writeText(link);alert('Đã sao chép link LIVE: '+link)}catch{prompt('Sao chép link này:',link)}});
