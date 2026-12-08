@@ -57,11 +57,10 @@ CẢNH BÁO VẬN HÀNH
 - GitHub Pages là website công khai; không đưa thông tin bí mật vào HTML/JavaScript.
 - Chưa coi hệ thống là đã kiểm thử bảo mật thực tế cho đến khi thử bằng hai tài khoản độc lập và xác nhận tài khoản A không đọc/ghi được dữ liệu của B.
 
-THÊM TÀI KHOẢN ADMIN
-- Chỉ SUPER ADMIN được thêm role.
-- Role ADMIN: insert into private.user_roles(user_id, role) select id, 'admin' from auth.users where lower(email)=lower('EMAIL_ADMIN') on conflict(user_id) do update set role='admin', is_active=true;
-- Thu hồi quyền: update private.user_roles set is_active=false where user_id=(select id from auth.users where lower(email)=lower('EMAIL_ADMIN'));
-- Chỉ thực hiện trong Supabase SQL Editor bởi chủ sở hữu dự án.
+QUY TẮC QUẢN TRỊ RIÊNG CỦA MAXIM SPIN
+- Chỉ một tài khoản chủ sở hữu do mày chỉ định được giữ role super_admin.
+- Không cấp role admin hoặc super_admin cho bất kỳ người dùng nào khác. Mọi người đăng ký mới chỉ là USER và phải chờ SUPER ADMIN duyệt.
+- Không chạy các câu lệnh mẫu để thêm role admin cho người khác.
 
 ACCESS KEY (TÙY CHỌN)
 - Chạy access_keys_setup.sql sau secure_roles_setup.sql.
