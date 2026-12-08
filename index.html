@@ -417,6 +417,6 @@ $('accessKeys')?.addEventListener('click',async e=>{
 $('refresh')?.addEventListener('click',load);
 $('copyDisplay')?.addEventListener('click',async()=>{const link=location.origin+location.pathname+'?view=display';try{await navigator.clipboard.writeText(link);alert('Đã sao chép link LIVE: '+link)}catch{prompt('Sao chép link này:',link)}});
 if(!isDisplay){$('url').value=safeGet('ms_url','')||window.MAXIM_SUPABASE_URL||'';$('key').value=safeGet('ms_key','')||window.MAXIM_SUPABASE_ANON_KEY||''}
-const cfgUrl=window.MAXIM_SUPABASE_URL||localStorage.getItem('ms_url'),cfgKey=window.MAXIM_SUPABASE_ANON_KEY||localStorage.getItem('ms_key');
+const cfgUrl=window.MAXIM_SUPABASE_URL||safeGet('ms_url',''),cfgKey=window.MAXIM_SUPABASE_ANON_KEY||safeGet('ms_key','');
 if(cfgUrl&&cfgKey)init(cfgUrl,cfgKey);else if(!isDisplay)$('setup').classList.remove('hidden');else $('displayWinner').textContent='CHƯA CẤU HÌNH MÁY CHỦ';
 </script></body></html>
