@@ -6,7 +6,8 @@ CẤU TRÚC
 - supabase_setup.sql: bảng dữ liệu nền.
 - secure_roles_setup.sql: registry vai trò tin cậy; khóa các policy public ban đầu.
 - user_approval_setup.sql: đăng ký USER, duyệt tài khoản và RLS theo từng chủ sở hữu; tạo bảng cài đặt riêng cho ADMIN và USER.
-- access_keys_setup.sql: quản lý access key (tùy chọn).\n- display_share_setup.sql: tạo link LIVE DISPLAY riêng, chỉ đọc dữ liệu của đúng ADMIN.
+- display_share_setup.sql: tạo link LIVE DISPLAY riêng, chỉ đọc dữ liệu của đúng ADMIN.
+- access_keys_setup.sql: quản lý access key (tùy chọn).
 
 QUY TRÌNH CÀI MỚI — PHẢI THEO ĐÚNG THỨ TỰ
 1. Tạo Supabase project.
@@ -20,10 +21,11 @@ QUY TRÌNH CÀI MỚI — PHẢI THEO ĐÚNG THỨ TỰ
    on conflict (user_id) do update set role='super_admin', is_active=true;
    Kết quả phải thêm/cập nhật đúng 1 dòng. Nếu 0 dòng, kiểm tra email; KHÔNG tiếp tục như thể đã cấp quyền.
 6. Chạy toàn bộ user_approval_setup.sql.
-7. (Tùy chọn) Chạy access_keys_setup.sql sau khi secure_roles_setup.sql đã chạy và tài khoản SUPER ADMIN đã được bootstrap.
-8. Trong Supabase > Project Settings > API, lấy Project URL và publishable/anon key. Không dùng service_role/secret key.
-9. Điền hai giá trị đó vào config.js.
-10. Nếu cần cho người dùng tự đăng ký: Authentication > Providers > Email > bật Allow new users to sign up. Username nội bộ được ánh xạ sang username@users.maximspin.local; tắt Confirm email nếu muốn dùng username giả lập không cần email thật.
+7. Chạy toàn bộ display_share_setup.sql để bật link LIVE riêng theo từng ADMIN.
+8. (Tùy chọn) Chạy access_keys_setup.sql sau khi secure_roles_setup.sql đã chạy và tài khoản SUPER ADMIN đã được bootstrap.
+9. Trong Supabase > Project Settings > API, lấy Project URL và publishable/anon key. Không dùng service_role/secret key.
+10. Điền hai giá trị đó vào config.js.
+11. Nếu cần cho người dùng tự đăng ký: Authentication > Providers > Email > bật Allow new users to sign up. Username nội bộ được ánh xạ sang username@users.maximspin.local; tắt Confirm email nếu muốn dùng username giả lập không cần email thật.
 12. Deploy GitHub Pages và chờ workflow hoàn tất.
 
 QUYỀN VÀ CÁCH LY DỮ LIỆU
