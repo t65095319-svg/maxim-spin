@@ -34,11 +34,12 @@ canvas{width:100%;height:100%;border-radius:50%;filter:drop-shadow(0 0 20px var(
 <section class="panel stack hidden" id="ownerSettings">
 <h2>👑 MAXIM OWNER CONTROL</h2>
 <p class="muted">Chỉ SUPER ADMIN mới nhìn thấy mục này. Quản lý key truy cập MAXIM SPIN.</p>
-<div class="mode-box"><input id="keyLabel" placeholder="Tên người dùng / ghi chú"><button id="createAccessKey">TẠO ACCESS KEY</button></div>
+<div class="mode-box"><input id="keyLabel" placeholder="Tên người dùng / ghi chú"><input id="keyMaxDevices" type="number" min="1" max="20" value="1" placeholder="Số thiết bị tối đa"></div>
+<div class="mode-box"><input id="keyExpiry" type="date"><button id="createAccessKey">TẠO ACCESS KEY</button></div>
 <div id="newAccessKey" class="muted"></div>
-<div class="row"><button class="secondary" id="refreshAccessKeys">TẢI DANH SÁCH KEY</button></div>
+<div class="row"><button class="secondary" id="refreshAccessKeys">TẢI DANH SÁCH KEY & NGƯỜI DÙNG</button></div>
 <div id="accessKeys" class="list"></div>
-<p class="muted">Thu hồi key sẽ chặn các lần xác thực mới. Bản này chưa có theo dõi thiết bị đang online hoặc khóa phiên tức thì.</p>
+<p class="muted">Key bị thu hồi sẽ bị từ chối ở lần xác thực tiếp theo. Có thể đặt giới hạn thiết bị và ngày hết hạn. Muốn khóa phiên đang mở tức thì, ứng dụng phải kiểm tra key định kỳ.</p>
 </section>
 <section class="panel stack" id="tiktokAccounts">
 <h2>📡 KẾT NỐI TIKTOK LIVE</h2>
@@ -137,9 +138,12 @@ async function sha256Hex(value){const bytes=new TextEncoder().encode(value),hash
 function makeAccessKey(){const bytes=new Uint8Array(18);crypto.getRandomValues(bytes);return 'MAXIM-'+[...bytes].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()}
 async function loadAccessKeys(){
  if(role!=='SUPER ADMIN')return;
- const {data,error}=await sb.from('access_keys').select('id,label,is_active,created_at,revoked_at').order('created_at',{ascending:false});
+ const {data,error}=await sb.from('access_keys').select('id,label,is_active,max_devices,expires_at,created_at,revoked_at').order('created_at',{ascending:false});
  if(error){$('accessKeys').textContent='Chưa cài SQL quản lý key: '+error.message;return}
- $('accessKeys').innerHTML=(data||[]).map(k=>'<div class="item"><div class="grow"><strong>'+safe(k.label||'Không ghi chú')+'</strong><small>'+(k.is_active?'ĐANG HOẠT ĐỘNG':'ĐÃ KHÓA')+' · '+new Date(k.created_at).toLocaleString('vi-VN')+'</small></div>'+(k.is_active?'<button class="danger" data-revoke-key="'+safe(k.id)+'">KHÓA KEY</button>':'<span class="muted">Đã thu hồi</span>')+'</div>').join('')||'<p class="muted">Chưa có key nào.</p>';
+ const ids=(data||[]).map(k=>k.id);
+ let devices=[];
+ if(ids.length){const d=await sb.from('access_key_devices').select('id,key_id,device_hash,first_seen,last_seen').in('key_id',ids);if(d.error){$('accessKeys').textContent='Không tải được danh sách thiết bị: '+d.error.message;return}devices=d.data||[]}
+ $('accessKeys').innerHTML=(data||[]).map(k=>{const ds=devices.filter(d=>d.key_id===k.id);return '<div class="item" style="align-items:flex-start"><div class="grow"><strong>'+safe(k.label||'Không ghi chú')+'</strong><small>'+(k.is_active?'ĐANG HOẠT ĐỘNG':'ĐÃ KHÓA')+' · '+ds.length+'/'+k.max_devices+' thiết bị · '+(k.expires_at?'Hết hạn '+new Date(k.expires_at).toLocaleDateString('vi-VN'):'Không thời hạn')+'<br>Tạo '+new Date(k.created_at).toLocaleString('vi-VN')+'</small>'+(ds.length?'<small>'+ds.map(d=>'Thiết bị • hoạt động '+new Date(d.last_seen).toLocaleString('vi-VN')).join('<br>')+'</small>':'')+'</div><div class="stack">'+(k.is_active?'<button class="danger" data-revoke-key="'+safe(k.id)+'">KHÓA KEY</button>':'<button class="secondary" data-enable-key="'+safe(k.id)+'">MỞ LẠI</button>')+(ds.length?'<button class="secondary" data-reset-devices="'+safe(k.id)+'">XÓA THIẾT BỊ</button>':'')+'</div></div>'}).join('')||'<p class="muted">Chưa có key nào.</p>';
 }
 async function enterAdmin(){await checkRole();$('setup').classList.add('hidden');$('login').classList.add('hidden');$('app').classList.remove('hidden');renderThemes();renderTikTokAccounts();await load();if(role==='SUPER ADMIN')await loadAccessKeys();subscribe()}
 function subscribe(){if(!sb||channels.length)return;['participants','gifts','spins','app_settings'].forEach(table=>{const ch=sb.channel('maxim-live-'+table).on('postgres_changes',{event:'*',schema:'public',table},payload=>{if(table==='app_settings'&&payload.new?.key==='wheel_theme'&&payload.new?.value?.id)applyTheme(payload.new.value.id);load()}).subscribe();channels.push(ch)})}
@@ -184,7 +188,10 @@ $('ttRemove')?.addEventListener('click',()=>{
 $('createAccessKey')?.addEventListener('click',async()=>{
  if(role!=='SUPER ADMIN')return alert('Chỉ SUPER ADMIN mới được tạo key.');
  const raw=makeAccessKey(),hash=await sha256Hex(raw),label=$('keyLabel').value.trim()||'Người dùng';
- const {error}=await sb.from('access_keys').insert({label,key_hash:hash,is_active:true});
+ const max_devices=Math.max(1,Math.min(20,Number($('keyMaxDevices').value)||1));
+ const expiry=$('keyExpiry').value;
+ const expires_at=expiry?new Date(expiry+'T23:59:59').toISOString():null;
+ const {error}=await sb.from('access_keys').insert({label,key_hash:hash,is_active:true,max_devices,expires_at});
  if(error)return alert('Không tạo được key. Hãy chạy file access_keys_setup.sql trước. '+error.message);
  $('newAccessKey').innerHTML='<strong>KEY MỚI (chỉ hiển thị lần này):</strong><br><code>'+safe(raw)+'</code> <button class="secondary" id="copyNewKey">SAO CHÉP</button>';
  $('copyNewKey')?.addEventListener('click',()=>navigator.clipboard.writeText(raw));
@@ -196,6 +203,11 @@ $('accessKeys')?.addEventListener('click',async e=>{
  if(!confirm('Khóa key này? Người dùng sẽ không thể xác thực key ở lần kiểm tra tiếp theo.'))return;
  const {error}=await sb.from('access_keys').update({is_active:false,revoked_at:new Date().toISOString()}).eq('id',id);
  if(error)return alert(error.message);await loadAccessKeys();
+});
+$('accessKeys')?.addEventListener('click',async e=>{
+ const enable=e.target.dataset.enableKey,reset=e.target.dataset.resetDevices;
+ if(enable&&role==='SUPER ADMIN'){const {error}=await sb.from('access_keys').update({is_active:true,revoked_at:null}).eq('id',enable);if(error)return alert(error.message);await loadAccessKeys()}
+ if(reset&&role==='SUPER ADMIN'){if(!confirm('Xóa toàn bộ thiết bị đã đăng ký cho key này?'))return;const {error}=await sb.from('access_key_devices').delete().eq('key_id',reset);if(error)return alert(error.message);await loadAccessKeys()}
 });
 $('refresh')?.addEventListener('click',load);
 $('copyDisplay')?.addEventListener('click',async()=>{const link=location.origin+location.pathname+'?view=display';try{await navigator.clipboard.writeText(link);alert('Đã sao chép link LIVE: '+link)}catch{prompt('Sao chép link này:',link)}});
