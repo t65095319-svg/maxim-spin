@@ -5,7 +5,7 @@ CẤU TRÚC
 - config.js: Supabase Project URL + publishable/anon key (không phải secret).
 - supabase_setup.sql: bảng dữ liệu nền.
 - secure_roles_setup.sql: registry vai trò tin cậy; khóa các policy public ban đầu.
-- user_approval_setup.sql: đăng ký USER, duyệt tài khoản và RLS theo từng chủ sở hữu.
+- user_approval_setup.sql: đăng ký USER, duyệt tài khoản và RLS theo từng chủ sở hữu; tạo bảng cài đặt riêng cho ADMIN và USER.
 - access_keys_setup.sql: quản lý access key (tùy chọn).
 
 QUY TRÌNH CÀI MỚI — PHẢI THEO ĐÚNG THỨ TỰ
@@ -31,7 +31,8 @@ QUYỀN VÀ CÁCH LY DỮ LIỆU
 - Chỉ tài khoản có role super_admin mới có quyền toàn hệ thống, duyệt USER, xem dữ liệu nhiều tenant và quản lý access key.
 - Role admin chỉ có quyền ADMIN trên dữ liệu thuộc owner_id của chính tài khoản đó.
 - USER chỉ truy cập dữ liệu của chính auth.uid() sau khi được duyệt.
-- Các bảng participants, gifts, spins được phân vùng bằng owner_id; user_app_settings tách riêng theo owner_id.
+- Các bảng participants, gifts, spins được phân vùng bằng owner_id; admin_app_settings và user_app_settings tách riêng theo owner_id.
+- Cấu hình cũ trong app_settings toàn cục bị khóa; giao diện mới dùng bảng cài đặt riêng cho từng ADMIN/USER.
 - Bản ghi cũ không có owner_id không được tự động gán cho USER. SUPER ADMIN cần rà soát và quyết định cách xử lý dữ liệu cũ.
 - Không chạy riêng user_approval_setup.sql trước secure_roles_setup.sql.
 - Nếu đã chạy các migration cũ không đúng thứ tự, dừng và kiểm tra policy trước khi tiếp tục.
