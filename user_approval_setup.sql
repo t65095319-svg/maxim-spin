@@ -20,6 +20,7 @@ begin
 end; $$;
 drop trigger if exists maxim_auth_user_pending_approval on auth.users;
 create trigger maxim_auth_user_pending_approval after insert on auth.users for each row execute function public.maxim_register_new_user();
+revoke all on function public.maxim_register_new_user() from public, anon, authenticated;
 
 alter table public.participants add column if not exists owner_id uuid references auth.users(id) default auth.uid();
 alter table public.gifts add column if not exists owner_id uuid references auth.users(id) default auth.uid();
@@ -91,6 +92,11 @@ create table if not exists public.admin_app_settings(
  updated_at timestamptz not null default now(), primary key(owner_id,key)
 );
 alter table public.admin_app_settings enable row level security;
+do $ begin
+  alter publication supabase_realtime add table public.admin_app_settings;
+exception when others then
+  if sqlstate <> '42710' then raise; end if;
+end $;
 
 do $$
 declare p record;
