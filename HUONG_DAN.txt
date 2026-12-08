@@ -6,7 +6,7 @@ CẤU TRÚC
 - supabase_setup.sql: bảng dữ liệu nền.
 - secure_roles_setup.sql: registry vai trò tin cậy; khóa các policy public ban đầu.
 - user_approval_setup.sql: đăng ký USER, duyệt tài khoản và RLS theo từng chủ sở hữu; tạo bảng cài đặt riêng cho ADMIN và USER.
-- access_keys_setup.sql: quản lý access key (tùy chọn).
+- access_keys_setup.sql: quản lý access key (tùy chọn).\n- display_share_setup.sql: tạo link LIVE DISPLAY riêng, chỉ đọc dữ liệu của đúng ADMIN.
 
 QUY TRÌNH CÀI MỚI — PHẢI THEO ĐÚNG THỨ TỰ
 1. Tạo Supabase project.
@@ -24,7 +24,7 @@ QUY TRÌNH CÀI MỚI — PHẢI THEO ĐÚNG THỨ TỰ
 8. Trong Supabase > Project Settings > API, lấy Project URL và publishable/anon key. Không dùng service_role/secret key.
 9. Điền hai giá trị đó vào config.js.
 10. Nếu cần cho người dùng tự đăng ký: Authentication > Providers > Email > bật Allow new users to sign up. Username nội bộ được ánh xạ sang username@users.maximspin.local; tắt Confirm email nếu muốn dùng username giả lập không cần email thật.
-11. Deploy GitHub Pages và chờ workflow hoàn tất.
+12. Deploy GitHub Pages và chờ workflow hoàn tất.
 
 QUYỀN VÀ CÁCH LY DỮ LIỆU
 - Vai trò được lưu trong private.user_roles. Người dùng không thể tự cấp quyền bằng dữ liệu gửi từ trình duyệt.
@@ -43,7 +43,7 @@ CÁC LINK
 - LIVE DISPLAY: https://t65095319-svg.github.io/maxim-spin/?view=display
 
 CẢNH BÁO LIVE DISPLAY
-- LIVE DISPLAY hiện chưa có token chia sẻ riêng cho từng tenant. Không dùng link display công khai để trình chiếu dữ liệu riêng của USER.
+
 - Migration bảo mật đóng quyền đọc công khai; vì vậy display công khai cũ có thể không tải dữ liệu sau khi chạy migration. Cần hoàn thiện cơ chế token riêng trước khi bật lại.
 
 CẢNH BÁO VẬN HÀNH
