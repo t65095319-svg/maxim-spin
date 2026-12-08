@@ -255,15 +255,17 @@ const themes=[
 {id:'mono',name:'Minimal Mono',group:'Tối giản',colors:['#e5e7eb','#9ca3af','#6b7280','#374151'],bg:'#090b0f',accent:'#e5e7eb'}
 ];
 let sb=null,people=[],gifts=[],spins=[],angle=0,busy=false,currentTheme='cyber',role='admin',channels=[],spinMode='mode1';
-let uiMode=localStorage.getItem('maxim_ui_mode')||'normal';
-function applyUiMode(mode){uiMode=mode==='animation'?'animation':'normal';document.body.classList.toggle('ui-animation',uiMode==='animation');const b=$('uiModeToggle');if(b){b.textContent=uiMode==='animation'?'◈ NORMAL MODE':'✨ ANIMATION MODE';b.setAttribute('aria-pressed',String(uiMode==='animation'))}localStorage.setItem('maxim_ui_mode',uiMode)}
+function safeGet(key,fallback=''){try{return localStorage.getItem(key)??fallback}catch(e){console.warn('Storage unavailable:',e);return fallback}}
+function safeSet(key,value){try{localStorage.setItem(key,value);return true}catch(e){console.warn('Storage unavailable:',e);return false}}
+let uiMode=safeGet('maxim_ui_mode','normal');
+function applyUiMode(mode){uiMode=mode==='animation'?'animation':'normal';document.body.classList.toggle('ui-animation',uiMode==='animation');const b=$('uiModeToggle');if(b){b.textContent=uiMode==='animation'?'◈ NORMAL MODE':'✨ ANIMATION MODE';b.setAttribute('aria-pressed',String(uiMode==='animation'))}safeSet('maxim_ui_mode',uiMode)}
 $('uiModeToggle')?.addEventListener('click',()=>applyUiMode(uiMode==='animation'?'normal':'animation'));
 applyUiMode(uiMode);
 function settingsTable(){return isUser?'user_app_settings':'app_settings'}
 function saveSetting(row){return isUser?sb.from('user_app_settings').upsert(row,{onConflict:'owner_id,key'}):sb.from(settingsTable()).upsert(row)}
 
 function msg(t){$('status').textContent=t}
-let ttAccounts=JSON.parse(localStorage.getItem('maxim_tiktok_accounts')||'[]'),ttActive=localStorage.getItem('maxim_tiktok_active')||'';
+let ttAccounts=[];try{const storedAccounts=JSON.parse(safeGet('maxim_tiktok_accounts','[]'));ttAccounts=Array.isArray(storedAccounts)?storedAccounts:[]}catch(e){console.warn('Invalid saved TikTok accounts:',e)}let ttActive=safeGet('maxim_tiktok_active','');
 function renderTikTokAccounts(){
  const sel=$('ttSelect');if(!sel)return;
  sel.innerHTML='<option value="">Chọn tài khoản...</option>'+ttAccounts.map((a,i)=>'<option value="'+i+'">'+safe(a.username)+(a.numericId?' • '+safe(a.numericId):'')+'</option>').join('');
@@ -271,7 +273,7 @@ function renderTikTokAccounts(){
  if(active){sel.value=String(ttAccounts.indexOf(active));$('ttStatus').textContent='Đã chọn: '+active.username+' • Chờ bộ nhận sự kiện LIVE';}
  else{$('ttStatus').textContent='Chưa chọn tài khoản';}
 }
-function saveTikTokAccounts(){localStorage.setItem('maxim_tiktok_accounts',JSON.stringify(ttAccounts));localStorage.setItem('maxim_tiktok_active',ttActive);renderTikTokAccounts();}
+function saveTikTokAccounts(){safeSet('maxim_tiktok_accounts',JSON.stringify(ttAccounts));safeSet('maxim_tiktok_active',ttActive);renderTikTokAccounts();}
 
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function theme(){return themes.find(t=>t.id===currentTheme)||themes[0]}
@@ -351,7 +353,7 @@ $('pendingUsers')?.addEventListener('click',async e=>{
  await loadPendingUsers();
 });
 
-$('connect')?.addEventListener('click',()=>{const url=$('url').value.trim(),key=$('key').value.trim();if(!url||!key)return alert('Nhập Project URL và public key');localStorage.setItem('ms_url',url);localStorage.setItem('ms_key',key);init(url,key)});
+$('connect')?.addEventListener('click',()=>{const url=$('url').value.trim(),key=$('key').value.trim();if(!url||!key)return alert('Nhập Project URL và public key');safeSet('ms_url',url);safeSet('ms_key',key);init(url,key)});
 $('signIn')?.addEventListener('click',async()=>{const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)return alert(error.message);try{await enterAdmin()}catch(e){await sb.auth.signOut();alert(e.message);msg('Không đủ quyền ADMIN')}});
 $('signOut')?.addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
 $('addPerson')?.addEventListener('click',async()=>{const name=$('pName').value.trim(),tiktok_id=$('pId').value.trim();if(!name)return alert('Nhập tên người chơi');if(tiktok_id&&people.some(p=>(p.tiktok_id||'').toLowerCase()===tiktok_id.toLowerCase()))return alert('TikTok ID này đã có trong danh sách.');const {error}=await sb.from('participants').insert({name,tiktok_id,avatar_url:$('pAvatar').value.trim()||null,coin_balance:0});if(error)return alert(error.message);$('pName').value=$('pId').value=$('pAvatar').value='';await load()});
@@ -414,7 +416,7 @@ $('accessKeys')?.addEventListener('click',async e=>{
 });
 $('refresh')?.addEventListener('click',load);
 $('copyDisplay')?.addEventListener('click',async()=>{const link=location.origin+location.pathname+'?view=display';try{await navigator.clipboard.writeText(link);alert('Đã sao chép link LIVE: '+link)}catch{prompt('Sao chép link này:',link)}});
-if(!isDisplay){$('url').value=localStorage.getItem('ms_url')||window.MAXIM_SUPABASE_URL||'';$('key').value=localStorage.getItem('ms_key')||window.MAXIM_SUPABASE_ANON_KEY||''}
+if(!isDisplay){$('url').value=safeGet('ms_url','')||window.MAXIM_SUPABASE_URL||'';$('key').value=safeGet('ms_key','')||window.MAXIM_SUPABASE_ANON_KEY||''}
 const cfgUrl=window.MAXIM_SUPABASE_URL||localStorage.getItem('ms_url'),cfgKey=window.MAXIM_SUPABASE_ANON_KEY||localStorage.getItem('ms_key');
 if(cfgUrl&&cfgKey)init(cfgUrl,cfgKey);else if(!isDisplay)$('setup').classList.remove('hidden');else $('displayWinner').textContent='CHƯA CẤU HÌNH MÁY CHỦ';
 </script></body></html>
