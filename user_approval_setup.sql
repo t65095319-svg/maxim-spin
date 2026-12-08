@@ -1,5 +1,5 @@
 -- MAXIM SPIN PRO: username signup with owner approval + isolated per-user data
--- Run after supabase_setup.sql and after public.is_admin()/public.is_super_admin() exist.
+-- Run after supabase_setup.sql and secure_roles_setup.sql.
 create extension if not exists pgcrypto;
 create table if not exists public.user_approvals (
  user_id uuid primary key references auth.users(id) on delete cascade,
