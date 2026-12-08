@@ -92,12 +92,12 @@ create table if not exists public.admin_app_settings(
  updated_at timestamptz not null default now(), primary key(owner_id,key)
 );
 alter table public.admin_app_settings enable row level security;
-do $ begin
+do $$ begin
   alter publication supabase_realtime add table public.admin_app_settings;
   alter publication supabase_realtime add table public.user_app_settings;
 exception when others then
   if sqlstate <> '42710' then raise; end if;
-end $;
+end $$;
 
 do $$
 declare p record;
