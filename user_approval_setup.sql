@@ -24,6 +24,54 @@ create trigger maxim_auth_user_pending_approval after insert on auth.users for e
 alter table public.participants add column if not exists owner_id uuid references auth.users(id) default auth.uid();
 alter table public.gifts add column if not exists owner_id uuid references auth.users(id) default auth.uid();
 alter table public.spins add column if not exists owner_id uuid references auth.users(id) default auth.uid();
+-- MODE 3: gift coins accumulate by TikTok ID; every 10 coins = 1 spin.
+alter table public.participants add column if not exists coin_balance integer not null default 0 check (coin_balance >= 0);
+alter table public.gifts add column if not exists coin_value integer not null default 0 check (coin_value >= 0);
+
+create or replace function public.maxim_record_gift(
+ p_sender text,
+ p_tiktok_id text,
+ p_gift_name text,
+ p_quantity integer,
+ p_coin_value integer
+) returns void
+language plpgsql
+set search_path = public
+as $
+declare
+ v_participant_id uuid;
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ if coalesce(trim(p_sender),'')='' or coalesce(trim(p_gift_name),'')='' then
+  raise exception 'Sender and gift name are required';
+ end if;
+ if coalesce(trim(p_tiktok_id),'')='' then raise exception 'TikTok ID is required'; end if;
+ if p_quantity is null or p_quantity < 1 or p_coin_value is null or p_coin_value < 1 then
+  raise exception 'Quantity and coin value must be positive';
+ end if;
+
+ select id into v_participant_id
+ from public.participants
+ where owner_id=auth.uid() and lower(trim(tiktok_id))=lower(trim(p_tiktok_id))
+ order by created_at asc limit 1;
+
+ if v_participant_id is null then
+  insert into public.participants(name,tiktok_id,coin_balance)
+  values(trim(p_sender),trim(p_tiktok_id),p_coin_value)
+  returning id into v_participant_id;
+ else
+  update public.participants
+  set coin_balance=coin_balance+p_coin_value
+  where id=v_participant_id and owner_id=auth.uid();
+ end if;
+
+ insert into public.gifts(sender,tiktok_id,gift_name,quantity,coin_value)
+ values(trim(p_sender),trim(p_tiktok_id),trim(p_gift_name),p_quantity,p_coin_value);
+end;
+$;
+revoke all on function public.maxim_record_gift(text,text,text,integer,integer) from public;
+grant execute on function public.maxim_record_gift(text,text,text,integer,integer) to authenticated;
+
 create index if not exists participants_owner_id_idx on public.participants(owner_id);
 create index if not exists gifts_owner_id_idx on public.gifts(owner_id);
 create index if not exists spins_owner_id_idx on public.spins(owner_id);
