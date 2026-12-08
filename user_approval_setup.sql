@@ -134,5 +134,5 @@ create policy "tenant settings delete" on public.app_settings for delete to auth
 -- No anonymous reads or writes to private tenant data.
 revoke all on public.user_approvals from anon;
 revoke all on public.participants, public.gifts, public.spins, public.app_settings from anon;
-grant select on public.user_approvals to authenticated;
+grant select, update on public.user_approvals to authenticated;
 grant select, insert, update, delete on public.participants, public.gifts, public.spins, public.app_settings to authenticated;
