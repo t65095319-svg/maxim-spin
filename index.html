@@ -31,6 +31,16 @@ canvas{width:100%;height:100%;border-radius:50%;filter:drop-shadow(0 0 20px var(
 <section id="app" class="hidden">
 <div class="row" style="justify-content:space-between;margin-bottom:16px;flex-wrap:wrap"><div><h1>BẢNG ĐIỀU KHIỂN</h1><div class="muted" id="roleLabel">MAXIM SPIN • ADMIN</div></div><div class="row"><button class="secondary" id="copyDisplay">SAO CHÉP LINK LIVE</button><button class="danger" id="signOut">ĐĂNG XUẤT</button></div></div>
 <div class="grid"><div class="stack">
+<section class="panel stack" id="tiktokAccounts">
+<h2>📡 KẾT NỐI TIKTOK LIVE</h2>
+<p class="muted">Lưu nhiều tài khoản, mỗi lần chỉ chọn một tài khoản hoạt động. Bản này quản lý danh sách và tài khoản đang chọn; tự đọc bình luận/quà cần dịch vụ nhận sự kiện LIVE ở máy chủ.</p>
+<div class="mode-box"><input id="ttUsername" placeholder="Tên TikTok (vd: @ten_tai_khoan)"><input id="ttNumericId" placeholder="ID số (không bắt buộc)"></div>
+<div class="row"><button id="ttAdd">LƯU TÀI KHOẢN</button><span class="muted" id="ttStatus">Chưa chọn tài khoản</span></div>
+<label class="muted">TÀI KHOẢN ĐANG SỬ DỤNG</label>
+<div class="row"><select id="ttSelect"><option value="">Chưa có tài khoản</option></select><button class="secondary" id="ttActivate">CHỌN TÀI KHOẢN</button></div>
+<div class="row"><button class="danger" id="ttRemove">XÓA TÀI KHOẢN ĐANG CHỌN</button></div>
+<p class="muted">Bảo mật: không nhập mật khẩu TikTok, cookie hoặc mã xác thực. Trạng thái "Đã chọn" không đồng nghĩa đã kết nối được sự kiện LIVE.</p>
+</section>
 <section class="panel"><h2>VÒNG QUAY LIVE</h2><div class="wheel-wrap"><div class="wheel-shell"><div class="pointer"></div><canvas id="wheel" width="900" height="900"></canvas><div class="hub">MAXIM</div></div></div><div class="winner" id="winner">SẴN SÀNG QUAY</div><div class="row" style="justify-content:center;margin-top:10px"><button id="spin" style="min-width:170px">QUAY NGAY</button><button class="secondary" id="refresh">LÀM MỚI</button></div><p class="muted" style="text-align:center">Kết quả ngẫu nhiên từ danh sách người tham gia hợp lệ.</p></section>
 <section class="panel"><h2>🎨 THƯ VIỆN THEME</h2><p>Tìm kiếm, lọc danh mục và chọn giao diện vòng quay. Theme được đồng bộ sang màn hình LIVE qua Supabase.</p><div class="theme-tools"><input id="themeSearch" placeholder="🔎 Tìm theme..."><select id="themeCategory"><option value="all">Tất cả danh mục</option><option>Gaming</option><option>Anime</option><option>Hiệu ứng</option><option>Đặc biệt</option><option>Theo mùa</option><option>Tối giản</option></select></div><div id="themeGrid" class="theme-grid"></div></section>
 <section class="panel"><h2>NGƯỜI THAM GIA</h2><p class="muted">MODE 1: mỗi TikTok ID một ô. MODE 3: có thể cấp thêm ô miễn phí do ADMIN quản lý.</p><label class="muted">CHẾ ĐỘ HOẠT ĐỘNG</label><select id="spinMode"><option value="mode1">MODE 1 • Bình luận — mỗi ID một lượt</option><option value="mode2">MODE 2 • Ghi nhận quà — một bản ghi</option><option value="mode3">MODE 3 • Lượt miễn phí cộng dồn</option></select><div class="mode-box"><input id="pName" placeholder="Tên người chơi"><input id="pId" placeholder="TikTok ID"></div><div class="row" style="margin-top:9px"><input id="pAvatar" placeholder="Link avatar (không bắt buộc)"><button id="addPerson">THÊM</button></div><div id="bonusEntryBox" class="mode-box"><input id="bonusEntries" type="number" min="0" max="100" value="0" placeholder="Ô miễn phí thêm"><span class="muted">Số ô thêm do ADMIN cấp miễn phí (MODE 3)</span></div><div id="people" class="list"></div></section>
@@ -87,6 +97,16 @@ const themes=[
 ];
 let sb=null,people=[],gifts=[],spins=[],angle=0,busy=false,currentTheme='cyber',role='admin',channels=[],spinMode='mode1',freeEntries={};
 function msg(t){$('status').textContent=t}
+let ttAccounts=JSON.parse(localStorage.getItem('maxim_tiktok_accounts')||'[]'),ttActive=localStorage.getItem('maxim_tiktok_active')||'';
+function renderTikTokAccounts(){
+ const sel=$('ttSelect');if(!sel)return;
+ sel.innerHTML='<option value="">Chọn tài khoản...</option>'+ttAccounts.map((a,i)=>'<option value="'+i+'">'+safe(a.username)+(a.numericId?' • '+safe(a.numericId):'')+'</option>').join('');
+ const active=ttAccounts.find(a=>a.username===ttActive);
+ if(active){sel.value=String(ttAccounts.indexOf(active));$('ttStatus').textContent='Đã chọn: '+active.username+' • Chờ bộ nhận sự kiện LIVE';}
+ else{$('ttStatus').textContent='Chưa chọn tài khoản';}
+}
+function saveTikTokAccounts(){localStorage.setItem('maxim_tiktok_accounts',JSON.stringify(ttAccounts));localStorage.setItem('maxim_tiktok_active',ttActive);renderTikTokAccounts();}
+
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function theme(){return themes.find(t=>t.id===currentTheme)||themes[0]}
 function applyTheme(id){currentTheme=themes.some(t=>t.id===id)?id:'cyber';const t=theme();document.documentElement.style.setProperty('--bg',t.bg);document.documentElement.style.setProperty('--a',t.accent);document.documentElement.style.setProperty('--glow',t.accent+'66');document.body.style.background='radial-gradient(circle at 50% -20%,'+t.colors[0]+'33 0,'+t.bg+' 55%)';renderWheel();if($('themeGrid'))$('themeGrid').querySelectorAll('.theme').forEach(el=>el.classList.toggle('active',el.dataset.id===currentTheme))}
@@ -103,7 +123,7 @@ if($('displayWinner')&&spins.length){const s=spins[0],clear=s.winner_name==='__C
 }
 async function load(){if(!sb)return;const [p,g,s,t,m,e]=await Promise.all([sb.from('participants').select('*').order('created_at'),sb.from('gifts').select('*').order('created_at',{ascending:false}).limit(100),sb.from('spins').select('*').order('created_at',{ascending:false}).limit(100),sb.from('app_settings').select('value').eq('key','wheel_theme').maybeSingle(),sb.from('app_settings').select('value').eq('key','spin_mode').maybeSingle(),sb.from('app_settings').select('value').eq('key','free_entries').maybeSingle()]);const err=[p,g,s,t,m,e].find(x=>x.error);if(err){msg('Lỗi tải dữ liệu');console.error(err.error);return}people=p.data||[];gifts=g.data||[];spins=s.data||[];if(t.data?.value?.id)applyTheme(t.data.value.id);spinMode=m.data?.value?.mode||'mode1';freeEntries=e.data?.value||{};if($('spinMode'))$('spinMode').value=spinMode;render();msg('Đã đồng bộ máy chủ')}
 async function checkRole(){const [a,s]=await Promise.all([sb.rpc('is_admin'),sb.rpc('is_super_admin')]);if(a.error||s.error)throw new Error('Chưa kiểm tra được quyền ADMIN. Hãy cập nhật SQL phân quyền trước khi sử dụng.');if(a.data!==true&&s.data!==true)throw new Error('Tài khoản này chưa được cấp quyền ADMIN.');role=s.data===true?'SUPER ADMIN':'ADMIN';$('roleLabel').textContent='MAXIM SPIN • '+role;return true}
-async function enterAdmin(){await checkRole();$('setup').classList.add('hidden');$('login').classList.add('hidden');$('app').classList.remove('hidden');renderThemes();await load();subscribe()}
+async function enterAdmin(){await checkRole();$('setup').classList.add('hidden');$('login').classList.add('hidden');$('app').classList.remove('hidden');renderThemes();renderTikTokAccounts();await load();subscribe()}
 function subscribe(){if(!sb||channels.length)return;['participants','gifts','spins','app_settings'].forEach(table=>{const ch=sb.channel('maxim-live-'+table).on('postgres_changes',{event:'*',schema:'public',table},payload=>{if(table==='app_settings'&&payload.new?.key==='wheel_theme'&&payload.new?.value?.id)applyTheme(payload.new.value.id);load()}).subscribe();channels.push(ch)})}
 async function init(url,key){try{sb=window.supabase.createClient(url,key);if(isDisplay){renderThemes();await load();subscribe();return}const {data:{session}}=await sb.auth.getSession();$('setup').classList.add('hidden');if(session){try{await enterAdmin()}catch(e){await sb.auth.signOut();$('login').classList.remove('hidden');msg('Tài khoản chưa đủ quyền');alert(e.message)}}else{$('login').classList.remove('hidden');msg('Đăng nhập ADMIN')}}catch(e){msg('Lỗi kết nối');alert('Không kết nối được: '+e.message)}}
 $('connect')?.addEventListener('click',()=>{const url=$('url').value.trim(),key=$('key').value.trim();if(!url||!key)return alert('Nhập Project URL và public key');localStorage.setItem('ms_url',url);localStorage.setItem('ms_key',key);init(url,key)});
@@ -118,6 +138,30 @@ $('spin')?.addEventListener('click',async()=>{const entries=wheelEntries();if(bu
 $('showPrank')?.addEventListener('click',async()=>{const id=$('prankTarget').value,target=people.find(p=>p.id===id);if(!target)return alert('Chọn người để troll');if(!confirm('Hiện kết quả TROLL có nhãn rõ ràng trên màn hình LIVE?'))return;const {error}=await sb.from('spins').insert({winner_name:target.name,is_prank:true});if(error)return alert(error.message);await load()});
 $('clearPrank')?.addEventListener('click',async()=>{const {error}=await sb.from('spins').insert({winner_name:'__CLEAR_PRANK__',is_prank:false});if(error)return alert(error.message);await load()});
 $('spinMode')?.addEventListener('change',async()=>{spinMode=$('spinMode').value;const {error}=await sb.from('app_settings').upsert({key:'spin_mode',value:{mode:spinMode},updated_at:new Date().toISOString()});if(error){alert('Không lưu được chế độ: '+error.message);return}render();});
+
+$('ttAdd')?.addEventListener('click',()=>{
+ const username=$('ttUsername').value.trim().replace(/^@/,'');
+ const numericId=$('ttNumericId').value.trim();
+ if(!username)return alert('Nhập tên TikTok dạng @username.');
+ if(ttAccounts.some(a=>a.username.toLowerCase()===username.toLowerCase()))return alert('Tài khoản này đã được lưu.');
+ ttAccounts.push({username:'@'+username,numericId});
+ $('ttUsername').value='';$('ttNumericId').value='';
+ if(!ttActive)ttActive='@'+username;
+ saveTikTokAccounts();
+});
+$('ttActivate')?.addEventListener('click',()=>{
+ const a=ttAccounts[Number($('ttSelect').value)];
+ if(!a)return alert('Chọn một tài khoản trong danh sách.');
+ ttActive=a.username;saveTikTokAccounts();
+});
+$('ttRemove')?.addEventListener('click',()=>{
+ const a=ttAccounts[Number($('ttSelect').value)];
+ if(!a)return alert('Chọn tài khoản cần xóa.');
+ if(!confirm('Xóa '+a.username+' khỏi danh sách đã lưu?'))return;
+ ttAccounts=ttAccounts.filter(x=>x.username!==a.username);
+ if(ttActive===a.username)ttActive='';
+ saveTikTokAccounts();
+});
 $('refresh')?.addEventListener('click',load);
 $('copyDisplay')?.addEventListener('click',async()=>{const link=location.origin+location.pathname+'?view=display';try{await navigator.clipboard.writeText(link);alert('Đã sao chép link LIVE: '+link)}catch{prompt('Sao chép link này:',link)}});
 if(!isDisplay){$('url').value=localStorage.getItem('ms_url')||window.MAXIM_SUPABASE_URL||'';$('key').value=localStorage.getItem('ms_key')||window.MAXIM_SUPABASE_ANON_KEY||''}
