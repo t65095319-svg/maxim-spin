@@ -61,3 +61,21 @@ THƯ VIỆN THEME (BẢN CẬP NHẬT)
 - Dùng ô tìm kiếm hoặc bộ lọc để chọn theme, nhấn vào thẻ theme để áp dụng.
 - Theme được lưu trên Supabase app_settings và đồng bộ sang màn hình LIVE theo realtime.
 - Nếu đã chạy SQL cũ, chạy phần SQL tạo bảng app_settings ở cuối file supabase_setup.sql trong Supabase SQL Editor.
+
+
+PHẦN 4 — SUPER ADMIN OWNER CONTROL (BẢN QUẢN LÝ ACCESS KEY)
+1. Mở Supabase > SQL Editor > New query.
+2. Mở file access_keys_setup.sql trong GitHub, sao chép toàn bộ và chạy trong SQL Editor.
+3. Đăng nhập MAXIM SPIN bằng tài khoản SUPER ADMIN đã được cấu hình trong secure setup V2.
+4. Trong bảng điều khiển, mở mục MAXIM OWNER CONTROL.
+5. Tạo key với tên ghi chú, số thiết bị tối đa (1–20) và ngày hết hạn (nếu cần).
+6. Sao chép key ngay khi tạo. Key thô chỉ hiển thị một lần; cơ sở dữ liệu chỉ lưu SHA-256 hash.
+7. Có thể khóa key, mở lại key hoặc xóa các thiết bị đã đăng ký của key.
+8. Mục OWNER CONTROL chỉ hiển thị cho SUPER ADMIN; ADMIN thường không có quyền quản lý key.
+
+LƯU Ý VỀ PHẠM VI HIỆN TẠI
+- Migration này tạo cơ sở dữ liệu key, giới hạn thiết bị và RPC xác thực key ở phía Supabase.
+- Bảng quản trị cho phép chủ sở hữu tạo/khóa key, đặt ngày hết hạn, xem số thiết bị và xóa đăng ký thiết bị.
+- Chưa bật cổng nhập key cho người dùng cuối trong toàn bộ website; do đó chưa được coi là đã khóa mọi lượt truy cập website bằng key.
+- Thu hồi key được áp dụng ở lần xác thực tiếp theo. Muốn ngắt phiên đang mở ngay lập tức, cần bổ sung kiểm tra định kỳ hoặc quản lý session ở backend.
+- Không chia sẻ key SUPER ADMIN, mật khẩu Supabase hoặc secret/service_role key.
