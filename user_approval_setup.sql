@@ -94,6 +94,7 @@ create table if not exists public.admin_app_settings(
 alter table public.admin_app_settings enable row level security;
 do $ begin
   alter publication supabase_realtime add table public.admin_app_settings;
+  alter publication supabase_realtime add table public.user_app_settings;
 exception when others then
   if sqlstate <> '42710' then raise; end if;
 end $;
@@ -129,6 +130,18 @@ create policy "tenant spins select" on public.spins for select to authenticated 
 create policy "tenant spins insert" on public.spins for insert to authenticated with check((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
 create policy "tenant spins update" on public.spins for update to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin()) with check((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
 create policy "tenant spins delete" on public.spins for delete to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
+
+-- Preserve old global settings for the SUPER ADMIN tenant before closing the legacy table.
+insert into public.admin_app_settings(owner_id,key,value,updated_at)
+select r.user_id, a.key, a.value, a.updated_at
+from public.app_settings a
+cross join (
+ select user_id from private.user_roles
+ where role='super_admin' and is_active=true
+ order by created_at asc limit 1
+) r
+on conflict(owner_id,key) do update
+ set value=excluded.value, updated_at=excluded.updated_at;
 
 -- Legacy global settings are deliberately closed; each tenant uses its own settings table.
 revoke all on public.app_settings from anon, authenticated;
