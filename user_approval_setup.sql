@@ -126,3 +126,39 @@ create policy "tenant user settings delete" on public.user_app_settings for dele
 revoke all on public.user_approvals,public.participants,public.gifts,public.spins,public.app_settings,public.user_app_settings from anon;
 grant select,update on public.user_approvals to authenticated;
 grant select,insert,update,delete on public.participants,public.gifts,public.spins,public.app_settings,public.user_app_settings to authenticated;
+
+ 
+-- MODE 3: atomically spend 10 coins and record the real spin.
+-- The balance update and history insert succeed or fail together.
+create or replace function public.maxim_complete_mode3_spin(
+ p_participant_id uuid,
+ p_winner_name text
+) returns integer
+language plpgsql
+set search_path = public
+as $$
+declare
+ v_remaining integer;
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ if coalesce(trim(p_winner_name),'')='' then raise exception 'Winner name is required'; end if;
+
+ update public.participants
+ set coin_balance=coin_balance-10
+ where id=p_participant_id
+   and owner_id=auth.uid()
+   and coin_balance>=10
+ returning coin_balance into v_remaining;
+
+ if v_remaining is null then
+  raise exception 'Participant not found or fewer than 10 coins remain';
+ end if;
+
+ insert into public.spins(winner_name,is_prank,owner_id)
+ values(trim(p_winner_name),false,auth.uid());
+
+ return v_remaining;
+end;
+$$;
+revoke all on function public.maxim_complete_mode3_spin(uuid,text) from public;
+grant execute on function public.maxim_complete_mode3_spin(uuid,text) to authenticated;
