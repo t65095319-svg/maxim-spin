@@ -1,7 +1,8 @@
 MAXIM SPIN PRO — HƯỚNG DẪN CÀI ĐẶT
 
 CẤU TRÚC
-- index.html: trang quản trị và màn hình LIVE (cùng một file).
+- index.html: trang quản trị, trang USER và màn hình LIVE (cùng một file).
+- Giao diện có 2 chế độ: NORMAL MODE và ANIMATION MODE; nhấn nút trên thanh đầu trang để chuyển đổi. Chế độ được lưu trên trình duyệt đang dùng.
 - config.js: cấu hình kết nối Supabase.
 - supabase_setup.sql: tạo bảng, quyền truy cập và realtime.
 
@@ -93,10 +94,18 @@ PHẦN 5 — ĐĂNG KÝ USER CÓ DUYỆT (BẢN NHIỀU TÀI KHOẢN)
 5. Người dùng tự đăng ký username + password. Trigger trong Supabase tự tạo trạng thái pending.
 6. SUPER ADMIN đăng nhập link ADMIN như trước, vào MAXIM OWNER CONTROL > YÊU CẦU ĐĂNG KÝ CHỜ DUYỆT, nhấn DUYỆT hoặc TỪ CHỐI.
 7. Người dùng đăng nhập lại hoặc nhấn KIỂM TRA TRẠNG THÁI DUYỆT. Chỉ trạng thái approved mới mở ứng dụng.
-8. Dữ liệu participants, gifts, spins và app_settings được phân vùng theo auth.uid() bằng RLS; tài khoản thường chỉ đọc/ghi dữ liệu của chính mình.
+8. Dữ liệu participants, gifts, spins và user_app_settings được phân vùng theo auth.uid() bằng RLS; tài khoản thường chỉ đọc/ghi dữ liệu của chính mình.
 
 LƯU Ý
 - Chạy migration này sau supabase_setup.sql và sau khi các hàm public.is_admin() / public.is_super_admin() đã tồn tại.
 - Không bật email confirmation nếu dùng username giả lập như hướng dẫn; nếu bật, Supabase sẽ yêu cầu xác nhận email không có thật.
 - Các bản ghi cũ chưa có owner_id sẽ vẫn thuộc phạm vi quản trị viên; không tự động chuyển cho tài khoản người dùng mới.
+- Bản migration hiện tại dùng bảng user_app_settings riêng cho cài đặt của USER để không xung đột khóa chính app_settings cũ của ADMIN. Không dùng bản SQL cũ đã tải trước đây.
 - LIVE DISPLAY công khai cũ chưa được chuyển sang cơ chế token theo từng user trong migration này. Không dùng link display công khai cho dữ liệu riêng của người dùng cho đến khi cấu hình chia sẻ LIVE riêng được bổ sung.
+
+
+CHẾ ĐỘ GIAO DIỆN KÉP (BẢN CẬP NHẬT)
+- NORMAL MODE: giao diện gọn, hiệu ứng tối thiểu, ưu tiên dễ nhìn.
+- ANIMATION MODE: nền chuyển sắc chuyển động, viền phát sáng, vòng viền và nút trung tâm có hiệu ứng nhẹ.
+- Nút chuyển chế độ nằm trên thanh đầu trang. Lựa chọn chỉ lưu trên trình duyệt hiện tại, không thay đổi dữ liệu hay tài khoản.
+- Hiệu ứng tự giảm khi thiết bị bật cài đặt Reduce Motion.
