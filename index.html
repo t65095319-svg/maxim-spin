@@ -39,6 +39,7 @@ canvas{width:100%;height:100%;border-radius:50%;filter:drop-shadow(0 0 20px var(
 <div id="newAccessKey" class="muted"></div>
 <div class="row"><button class="secondary" id="refreshAccessKeys">TẢI DANH SÁCH KEY & NGƯỜI DÙNG</button></div>
 <div id="accessKeys" class="list"></div>
+<h3>🛡️ YÊU CẦU ĐĂNG KÝ CHỜ DUYỆT</h3><div id="pendingUsers" class="list"></div>
 <p class="muted">Key bị thu hồi sẽ bị từ chối ở lần xác thực tiếp theo. Có thể đặt giới hạn thiết bị và ngày hết hạn. Muốn khóa phiên đang mở tức thì, ứng dụng phải kiểm tra key định kỳ.</p>
 </section>
 <section class="panel stack" id="tiktokAccounts">
@@ -60,10 +61,21 @@ canvas{width:100%;height:100%;border-radius:50%;filter:drop-shadow(0 0 20px var(
 <section class="panel"><h2>LỊCH SỬ KẾT QUẢ</h2><div id="history" class="list"></div></section>
 <section class="panel stack"><h2>🎭 PRANK MODE</h2><p class="muted">Chỉ là kết quả giả lập để đùa vui; luôn gắn nhãn rõ ràng, không ghi nhận là chiến thắng thật.</p><select id="prankTarget"><option value="">Chọn người để troll...</option></select><button id="showPrank" class="danger">HIỆN KẾT QUẢ TROLL</button><button id="clearPrank" class="secondary">TẮT CHẾ ĐỘ TROLL</button></section>
 </div></div></section></main>
+<main id="userView" class="hidden">
+<section id="userAuth" class="panel stack" style="max-width:480px;margin:28px auto">
+<h1>MAXIM SPIN</h1><p>Đăng ký tài khoản riêng. Tài khoản mới cần SUPER ADMIN phê duyệt trước khi sử dụng.</p>
+<div id="userLoginFields" class="stack"><input id="userUsername" autocomplete="username" placeholder="Tên tài khoản"><input id="userPassword" type="password" autocomplete="current-password" placeholder="Mật khẩu (tối thiểu 8 ký tự)"></div>
+<div class="row"><button id="userSignIn">ĐĂNG NHẬP</button><button id="userSignUp" class="secondary">ĐĂNG KÝ</button></div>
+<div id="userAuthMessage" class="muted">Chưa có tài khoản? Chọn ĐĂNG KÝ.</div>
+<button id="userCheckApproval" class="secondary hidden">KIỂM TRA TRẠNG THÁI DUYỆT</button>
+<button id="userSignOut" class="danger hidden">ĐĂNG XUẤT</button>
+</section>
+<section id="userApp" class="hidden"></section>
+</main>
 <main id="displayView" class="hidden"><div class="grid"><section class="panel wheel-panel"><h1>MAXIM SPIN</h1><div class="wheel-wrap"><div class="wheel-shell"><div class="pointer"></div><canvas id="displayWheel" width="900" height="900"></canvas><div class="hub">MAXIM</div></div></div><div class="winner" id="displayWinner">ĐANG CHỜ VÒNG QUAY...</div><div id="displayResultTag" class="muted" style="font-weight:900;letter-spacing:2px;color:#ff9bb0;min-height:24px"></div><p class="muted">LIVE DISPLAY • ĐỒNG BỘ TỪ ADMIN</p></section></div></main>
 <script src="./config.js"></script><script>
-const $=id=>document.getElementById(id),params=new URLSearchParams(location.search),isDisplay=params.get('view')==='display';
-if(isDisplay){document.body.classList.add('display');$('adminView').classList.add('hidden');$('displayView').classList.remove('hidden')}
+const $=id=>document.getElementById(id),params=new URLSearchParams(location.search),isDisplay=params.get('view')==='display',isUser=params.get('view')==='user';
+if(isDisplay){document.body.classList.add('display');$('adminView').classList.add('hidden');$('displayView').classList.remove('hidden')}else if(isUser){$('adminView').classList.add('hidden');$('userView').classList.remove('hidden')}
 const themes=[
 {id:'cyber',name:'Cyber Neon',group:'Gaming',colors:['#11c5e8','#8b5cf6','#f43f66','#2563eb'],bg:'#071321',accent:'#29e6ff'},
 {id:'cyber-red',name:'Cyber Red',group:'Gaming',colors:['#ef233c','#d90429','#ff6b6b','#720026'],bg:'#17070d',accent:'#ff405d'},
@@ -134,6 +146,23 @@ if($('displayWinner')&&spins.length){const s=spins[0],clear=s.winner_name==='__C
 async function load(){if(!sb)return;const [p,g,s,t,m,e]=await Promise.all([sb.from('participants').select('*').order('created_at'),sb.from('gifts').select('*').order('created_at',{ascending:false}).limit(100),sb.from('spins').select('*').order('created_at',{ascending:false}).limit(100),sb.from('app_settings').select('value').eq('key','wheel_theme').maybeSingle(),sb.from('app_settings').select('value').eq('key','spin_mode').maybeSingle(),sb.from('app_settings').select('value').eq('key','free_entries').maybeSingle()]);const err=[p,g,s,t,m,e].find(x=>x.error);if(err){msg('Lỗi tải dữ liệu');console.error(err.error);return}people=p.data||[];gifts=g.data||[];spins=s.data||[];if(t.data?.value?.id)applyTheme(t.data.value.id);spinMode=m.data?.value?.mode||'mode1';freeEntries=e.data?.value||{};if($('spinMode'))$('spinMode').value=spinMode;render();msg('Đã đồng bộ máy chủ')}
 async function checkRole(){const [a,s]=await Promise.all([sb.rpc('is_admin'),sb.rpc('is_super_admin')]);if(a.error||s.error)throw new Error('Chưa kiểm tra được quyền ADMIN. Hãy cập nhật SQL phân quyền trước khi sử dụng.');if(a.data!==true&&s.data!==true)throw new Error('Tài khoản này chưa được cấp quyền ADMIN.');role=s.data===true?'SUPER ADMIN':'ADMIN';$('roleLabel').textContent='MAXIM SPIN • '+role;if($('ownerSettings'))$('ownerSettings').classList.toggle('hidden',role!=='SUPER ADMIN');return true}
 
+
+// User accounts use Supabase Auth with a username alias; passwords are handled only by Supabase Auth.
+function usernameEmail(name){return name.trim().toLowerCase()+'@users.maximspin.local'}
+async function showApprovalState(){
+ const {data,error}=await sb.from('user_approvals').select('status,rejection_reason').maybeSingle();
+ if(error){$('userAuthMessage').textContent='Chưa cài migration tài khoản người dùng: '+error.message;return}
+ $('userAuthMessage').textContent=data?.status==='approved'?'Tài khoản đã được duyệt. Đang mở MAXIM SPIN...':data?.status==='rejected'?'Yêu cầu bị từ chối. '+(data.rejection_reason||'Liên hệ chủ hệ thống.'):'Tài khoản đang CHỜ SUPER ADMIN DUYỆT.';
+ $('userCheckApproval').classList.remove('hidden');$('userSignOut').classList.remove('hidden');
+ if(data?.status==='approved'){ $('userAuth').classList.add('hidden');$('userApp').classList.remove('hidden');$('userApp').innerHTML=$('app').innerHTML; await load(); renderThemes(); }
+}
+async function loadPendingUsers(){
+ if(role!=='SUPER ADMIN')return;
+ const {data,error}=await sb.from('user_approvals').select('user_id,username,status,created_at').eq('status','pending').order('created_at',{ascending:true});
+ if(error){$('pendingUsers').textContent='Chưa cài migration duyệt tài khoản: '+error.message;return}
+ $('pendingUsers').innerHTML=(data||[]).map(u=>'<div class="item"><div class="grow"><strong>'+safe(u.username)+'</strong><small>Đăng ký '+new Date(u.created_at).toLocaleString('vi-VN')+'</small></div><button data-approve-user="'+safe(u.user_id)+'">DUYỆT</button><button class="danger" data-reject-user="'+safe(u.user_id)+'">TỪ CHỐI</button></div>').join('')||'<p class="muted">Không có yêu cầu đang chờ.</p>';
+}
+
 async function sha256Hex(value){const bytes=new TextEncoder().encode(value),hash=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function makeAccessKey(){const bytes=new Uint8Array(18);crypto.getRandomValues(bytes);return 'MAXIM-'+[...bytes].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()}
 async function loadAccessKeys(){
@@ -145,9 +174,37 @@ async function loadAccessKeys(){
  if(ids.length){const d=await sb.from('access_key_devices').select('id,key_id,device_hash,first_seen,last_seen').in('key_id',ids);if(d.error){$('accessKeys').textContent='Không tải được danh sách thiết bị: '+d.error.message;return}devices=d.data||[]}
  $('accessKeys').innerHTML=(data||[]).map(k=>{const ds=devices.filter(d=>d.key_id===k.id);return '<div class="item" style="align-items:flex-start"><div class="grow"><strong>'+safe(k.label||'Không ghi chú')+'</strong><small>'+(k.is_active?'ĐANG HOẠT ĐỘNG':'ĐÃ KHÓA')+' · '+ds.length+'/'+k.max_devices+' thiết bị · '+(k.expires_at?'Hết hạn '+new Date(k.expires_at).toLocaleDateString('vi-VN'):'Không thời hạn')+'<br>Tạo '+new Date(k.created_at).toLocaleString('vi-VN')+'</small>'+(ds.length?'<small>'+ds.map(d=>'Thiết bị • hoạt động '+new Date(d.last_seen).toLocaleString('vi-VN')).join('<br>')+'</small>':'')+'</div><div class="stack">'+(k.is_active?'<button class="danger" data-revoke-key="'+safe(k.id)+'">KHÓA KEY</button>':'<button class="secondary" data-enable-key="'+safe(k.id)+'">MỞ LẠI</button>')+(ds.length?'<button class="secondary" data-reset-devices="'+safe(k.id)+'">XÓA THIẾT BỊ</button>':'')+'</div></div>'}).join('')||'<p class="muted">Chưa có key nào.</p>';
 }
-async function enterAdmin(){await checkRole();$('setup').classList.add('hidden');$('login').classList.add('hidden');$('app').classList.remove('hidden');renderThemes();renderTikTokAccounts();await load();if(role==='SUPER ADMIN')await loadAccessKeys();subscribe()}
+async function enterAdmin(){await checkRole();$('setup').classList.add('hidden');$('login').classList.add('hidden');$('app').classList.remove('hidden');renderThemes();renderTikTokAccounts();await load();if(role==='SUPER ADMIN'){await loadAccessKeys();await loadPendingUsers()}subscribe()}
 function subscribe(){if(!sb||channels.length)return;['participants','gifts','spins','app_settings'].forEach(table=>{const ch=sb.channel('maxim-live-'+table).on('postgres_changes',{event:'*',schema:'public',table},payload=>{if(table==='app_settings'&&payload.new?.key==='wheel_theme'&&payload.new?.value?.id)applyTheme(payload.new.value.id);load()}).subscribe();channels.push(ch)})}
-async function init(url,key){try{sb=window.supabase.createClient(url,key);if(isDisplay){renderThemes();await load();subscribe();return}const {data:{session}}=await sb.auth.getSession();$('setup').classList.add('hidden');if(session){try{await enterAdmin()}catch(e){await sb.auth.signOut();$('login').classList.remove('hidden');msg('Tài khoản chưa đủ quyền');alert(e.message)}}else{$('login').classList.remove('hidden');msg('Đăng nhập ADMIN')}}catch(e){msg('Lỗi kết nối');alert('Không kết nối được: '+e.message)}}
+async function init(url,key){try{sb=window.supabase.createClient(url,key);if(isDisplay){renderThemes();await load();subscribe();return}if(isUser){$('setup').classList.add('hidden');const {data:{session}}=await sb.auth.getSession();if(session)await showApprovalState();msg('MAXIM SPIN • USER');return}const {data:{session}}=await sb.auth.getSession();$('setup').classList.add('hidden');if(session){try{await enterAdmin()}catch(e){await sb.auth.signOut();$('login').classList.remove('hidden');msg('Tài khoản chưa đủ quyền');alert(e.message)}}else{$('login').classList.remove('hidden');msg('Đăng nhập ADMIN')}}catch(e){msg('Lỗi kết nối');alert('Không kết nối được: '+e.message)}}
+$('userSignUp')?.addEventListener('click',async()=>{
+ const username=$('userUsername').value.trim(),password=$('userPassword').value;
+ if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))return alert('Tên tài khoản cần 3–24 ký tự, chỉ gồm chữ, số và dấu gạch dưới.');
+ if(password.length<8)return alert('Mật khẩu cần ít nhất 8 ký tự.');
+ const {error}=await sb.auth.signUp({email:usernameEmail(username),password,options:{data:{username}}});
+ if(error)return alert(error.message);
+ $('userAuthMessage').textContent='Đã gửi yêu cầu đăng ký. Tài khoản cần SUPER ADMIN duyệt mới sử dụng được.';
+ $('userCheckApproval').classList.remove('hidden');
+});
+$('userSignIn')?.addEventListener('click',async()=>{
+ const username=$('userUsername').value.trim(),password=$('userPassword').value;
+ if(!username||!password)return alert('Nhập tên tài khoản và mật khẩu.');
+ const {error}=await sb.auth.signInWithPassword({email:usernameEmail(username),password});
+ if(error)return alert('Không đăng nhập được: '+error.message);
+ await showApprovalState();
+});
+$('userCheckApproval')?.addEventListener('click',showApprovalState);
+$('userSignOut')?.addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
+$('pendingUsers')?.addEventListener('click',async e=>{
+ const approve=e.target.dataset.approveUser,reject=e.target.dataset.rejectUser;
+ if(role!=='SUPER ADMIN'||(!approve&&!reject))return;
+ const status=approve?'approved':'rejected';
+ if(!confirm((approve?'Duyệt':'Từ chối')+' tài khoản này?'))return;
+ const {error}=await sb.from('user_approvals').update({status,reviewed_at:new Date().toISOString()}).eq('user_id',approve||reject);
+ if(error)return alert('Không cập nhật được: '+error.message);
+ await loadPendingUsers();
+});
+
 $('connect')?.addEventListener('click',()=>{const url=$('url').value.trim(),key=$('key').value.trim();if(!url||!key)return alert('Nhập Project URL và public key');localStorage.setItem('ms_url',url);localStorage.setItem('ms_key',key);init(url,key)});
 $('signIn')?.addEventListener('click',async()=>{const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)return alert(error.message);try{await enterAdmin()}catch(e){await sb.auth.signOut();alert(e.message);msg('Không đủ quyền ADMIN')}});
 $('signOut')?.addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
