@@ -67,8 +67,7 @@ begin
 
  insert into public.gifts(sender,tiktok_id,gift_name,quantity,coin_value)
  values(trim(p_sender),trim(p_tiktok_id),trim(p_gift_name),p_quantity,p_coin_value);
-end;
-$;
+end$$;
 revoke all on function public.maxim_record_gift(text,text,text,integer,integer) from public;
 grant execute on function public.maxim_record_gift(text,text,text,integer,integer) to authenticated;
 
