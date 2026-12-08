@@ -98,26 +98,25 @@ as $$ select exists(select 1 from public.user_approvals u where u.user_id=auth.u
 revoke all on function public.maxim_is_approved() from public;
 grant execute on function public.maxim_is_approved() to authenticated;
 
-create policy "user reads own approval" on public.user_approvals for select to authenticated using(user_id=auth.uid());
-create policy "super admin reviews approvals" on public.user_approvals for select to authenticated using(public.is_super_admin());
+create policy "approval owner or super admin reads" on public.user_approvals for select to authenticated using(user_id=auth.uid() or private.is_super_admin());
 create policy "super admin updates approvals" on public.user_approvals for update to authenticated using(public.is_super_admin()) with check(public.is_super_admin());
 
-create policy "tenant participants select" on public.participants for select to authenticated using((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin());
-create policy "tenant participants insert" on public.participants for insert to authenticated with check((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin());
-create policy "tenant participants update" on public.participants for update to authenticated using((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin()) with check((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin());
-create policy "tenant participants delete" on public.participants for delete to authenticated using((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin());
+create policy "tenant participants select" on public.participants for select to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
+create policy "tenant participants insert" on public.participants for insert to authenticated with check((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
+create policy "tenant participants update" on public.participants for update to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin()) with check((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
+create policy "tenant participants delete" on public.participants for delete to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
 
-create policy "tenant gifts select" on public.gifts for select to authenticated using((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin());
-create policy "tenant gifts insert" on public.gifts for insert to authenticated with check((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin());
-create policy "tenant gifts update" on public.gifts for update to authenticated using((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin()) with check((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin());
-create policy "tenant gifts delete" on public.gifts for delete to authenticated using((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin());
+create policy "tenant gifts select" on public.gifts for select to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
+create policy "tenant gifts insert" on public.gifts for insert to authenticated with check((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
+create policy "tenant gifts update" on public.gifts for update to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin()) with check((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
+create policy "tenant gifts delete" on public.gifts for delete to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
 
-create policy "tenant spins select" on public.spins for select to authenticated using((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin());
-create policy "tenant spins insert" on public.spins for insert to authenticated with check((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin());
-create policy "tenant spins update" on public.spins for update to authenticated using((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin()) with check((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin());
-create policy "tenant spins delete" on public.spins for delete to authenticated using((owner_id=auth.uid() and public.maxim_is_approved()) or public.is_admin());
+create policy "tenant spins select" on public.spins for select to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
+create policy "tenant spins insert" on public.spins for insert to authenticated with check((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
+create policy "tenant spins update" on public.spins for update to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin()) with check((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
+create policy "tenant spins delete" on public.spins for delete to authenticated using((owner_id=auth.uid() and (public.maxim_is_approved() or public.is_admin())) or private.is_super_admin());
 
-create policy "admin only app settings" on public.app_settings for all to authenticated using(public.is_admin()) with check(public.is_admin());
+create policy "super admin only app settings" on public.app_settings for all to authenticated using(private.is_super_admin()) with check(private.is_super_admin());
 create policy "tenant user settings select" on public.user_app_settings for select to authenticated using(owner_id=auth.uid() and public.maxim_is_approved());
 create policy "tenant user settings insert" on public.user_app_settings for insert to authenticated with check(owner_id=auth.uid() and public.maxim_is_approved());
 create policy "tenant user settings update" on public.user_app_settings for update to authenticated using(owner_id=auth.uid() and public.maxim_is_approved()) with check(owner_id=auth.uid() and public.maxim_is_approved());
