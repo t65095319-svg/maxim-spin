@@ -1,111 +1,75 @@
-MAXIM SPIN PRO — HƯỚNG DẪN CÀI ĐẶT
+MAXIM SPIN PRO — HƯỚNG DẪN CÀI ĐẶT VÀ BẢO MẬT
 
 CẤU TRÚC
-- index.html: trang quản trị, trang USER và màn hình LIVE (cùng một file).
-- Giao diện có 2 chế độ: NORMAL MODE và ANIMATION MODE; nhấn nút trên thanh đầu trang để chuyển đổi. Chế độ được lưu trên trình duyệt đang dùng.
-- config.js: cấu hình kết nối Supabase.
-- supabase_setup.sql: tạo bảng, quyền truy cập và realtime.
+- index.html: giao diện ADMIN, USER và LIVE DISPLAY.
+- config.js: Supabase Project URL + publishable/anon key (không phải secret).
+- supabase_setup.sql: bảng dữ liệu nền.
+- secure_roles_setup.sql: registry vai trò tin cậy; khóa các policy public ban đầu.
+- user_approval_setup.sql: đăng ký USER, duyệt tài khoản và RLS theo từng chủ sở hữu.
+- access_keys_setup.sql: quản lý access key (tùy chọn).
 
-PHẦN 1 — TẠO MÁY CHỦ SUPABASE
-1. Mở https://supabase.com/ và tạo tài khoản/dự án mới.
-2. Chọn mật khẩu database mạnh và lưu ở nơi an toàn.
-3. Vào SQL Editor > New query.
-4. Mở supabase_setup.sql, sao chép toàn bộ nội dung, dán vào SQL Editor rồi nhấn Run.
-5. Vào Project Settings > API (hoặc Data API/API Keys tùy giao diện).
-6. Sao chép Project URL và anon/public key. KHÔNG sao chép service_role/secret key.
-7. Mở config.js, điền hai giá trị:
-   window.MAXIM_SUPABASE_URL = "https://....supabase.co";
-   window.MAXIM_SUPABASE_ANON_KEY = "eyJ...";
-8. Lưu lại.
+QUY TRÌNH CÀI MỚI — PHẢI THEO ĐÚNG THỨ TỰ
+1. Tạo Supabase project.
+2. Vào SQL Editor, chạy toàn bộ supabase_setup.sql.
+3. Supabase > Authentication > Users > Add user: tạo tài khoản ADMIN/OWNER của mày.
+4. Chạy toàn bộ secure_roles_setup.sql.
+5. Trong SQL Editor, thay YOUR_ADMIN_EMAIL bằng đúng email tài khoản vừa tạo rồi chạy lệnh bootstrap:
+   insert into private.user_roles(user_id, role)
+   select id, 'super_admin' from auth.users
+   where lower(email) = lower('YOUR_ADMIN_EMAIL')
+   on conflict (user_id) do update set role='super_admin', is_active=true;
+   Kết quả phải thêm/cập nhật đúng 1 dòng. Nếu 0 dòng, kiểm tra email; KHÔNG tiếp tục như thể đã cấp quyền.
+6. Chạy toàn bộ user_approval_setup.sql.
+7. (Tùy chọn) Chạy access_keys_setup.sql sau khi secure_roles_setup.sql đã chạy và tài khoản SUPER ADMIN đã được bootstrap.
+8. Trong Supabase > Project Settings > API, lấy Project URL và publishable/anon key. Không dùng service_role/secret key.
+9. Điền hai giá trị đó vào config.js.
+10. Nếu cần cho người dùng tự đăng ký: Authentication > Providers > Email > bật Allow new users to sign up. Username nội bộ được ánh xạ sang username@users.maximspin.local; tắt Confirm email nếu muốn dùng username giả lập không cần email thật.
+11. Deploy GitHub Pages và chờ workflow hoàn tất.
 
-PHẦN 2 — TẠO TÀI KHOẢN ADMIN
-1. Supabase > Authentication > Users > Add user.
-2. Tạo email và mật khẩu admin của mày.
-3. Nếu không cần đăng ký công khai, vào Authentication > Providers/Sign-in và tắt public signups.
-4. Chỉ người có tài khoản trong dự án mới được thao tác dữ liệu. Không chia sẻ tài khoản admin.
+QUYỀN VÀ CÁCH LY DỮ LIỆU
+- Vai trò được lưu trong private.user_roles. Người dùng không thể tự cấp quyền bằng dữ liệu gửi từ trình duyệt.
+- Chỉ tài khoản có role super_admin mới có quyền toàn hệ thống, duyệt USER, xem dữ liệu nhiều tenant và quản lý access key.
+- Role admin chỉ có quyền ADMIN trên dữ liệu thuộc owner_id của chính tài khoản đó.
+- USER chỉ truy cập dữ liệu của chính auth.uid() sau khi được duyệt.
+- Các bảng participants, gifts, spins được phân vùng bằng owner_id; user_app_settings tách riêng theo owner_id.
+- Bản ghi cũ không có owner_id không được tự động gán cho USER. SUPER ADMIN cần rà soát và quyết định cách xử lý dữ liệu cũ.
+- Không chạy riêng user_approval_setup.sql trước secure_roles_setup.sql.
+- Nếu đã chạy các migration cũ không đúng thứ tự, dừng và kiểm tra policy trước khi tiếp tục.
 
-PHẦN 3 — ĐƯA LÊN GITHUB PAGES
-1. Tạo repository GitHub Public.
-2. Upload cả index.html và config.js (có thể upload README và file SQL để lưu hướng dẫn; không cần public SQL).
-3. Settings > Pages > Deploy from a branch > main > /(root) > Save.
-4. Chờ GitHub Pages xuất bản.
+CÁC LINK
+- ADMIN: https://t65095319-svg.github.io/maxim-spin/
+- USER: https://t65095319-svg.github.io/maxim-spin/?view=user
+- LIVE DISPLAY: https://t65095319-svg.github.io/maxim-spin/?view=display
 
-LINK
-- Admin: https://TEN-TAI-KHOAN.github.io/TEN-REPO/
-- LIVE:  https://TEN-TAI-KHOAN.github.io/TEN-REPO/?view=display
+CẢNH BÁO LIVE DISPLAY
+- LIVE DISPLAY hiện chưa có token chia sẻ riêng cho từng tenant. Không dùng link display công khai để trình chiếu dữ liệu riêng của USER.
+- Migration bảo mật đóng quyền đọc công khai; vì vậy display công khai cũ có thể không tải dữ liệu sau khi chạy migration. Cần hoàn thiện cơ chế token riêng trước khi bật lại.
 
-DÙNG TRÊN LIVE STUDIO
-1. Mở link LIVE trong trình duyệt để kiểm tra.
-2. Trong TikTok LIVE Studio, thêm Browser source / nguồn trình duyệt.
-3. Dán link LIVE, chỉnh kích thước phù hợp với khung stream.
+CẢNH BÁO VẬN HÀNH
+- Chạy migration trong SQL Editor là thao tác trên database thật. Đọc đúng file mới nhất trên GitHub trước khi chạy.
+- Không xóa bảng, không xóa dữ liệu và không tự ý gán owner_id cho dữ liệu cũ.
+- Không chia sẻ mật khẩu, access key SUPER ADMIN, service_role key hoặc secret.
+- GitHub Pages là website công khai; không đưa thông tin bí mật vào HTML/JavaScript.
+- Chưa coi hệ thống là đã kiểm thử bảo mật thực tế cho đến khi thử bằng hai tài khoản độc lập và xác nhận tài khoản A không đọc/ghi được dữ liệu của B.
 
-LƯU Ý QUAN TRỌNG
-- Cả admin và LIVE phải dùng cùng Project URL + anon public key.
-- Trang admin cần đăng nhập. Trang LIVE chỉ đọc dữ liệu và nhận cập nhật realtime.
-- Bản này cho phép thêm/xóa người chơi thủ công và ghi quà tặng thủ công. Chưa tự đọc sự kiện TikTok LIVE.
-- Không dùng quà tặng trả phí để đổi lấy lượt tham gia quay; bảng quà tặng chỉ là thống kê riêng.
-- Kết quả được chọn ngẫu nhiên từ danh sách người chơi tại thời điểm bấm quay.
-- Không đưa service_role key, mật khẩu, token cá nhân lên GitHub hoặc chia sẻ cho người khác.
-- GitHub Pages là website công khai; tên người chơi/ID và kết quả có thể được người xem nhìn thấy.
+THÊM TÀI KHOẢN ADMIN
+- Chỉ SUPER ADMIN được thêm role.
+- Role ADMIN: insert into private.user_roles(user_id, role) select id, 'admin' from auth.users where lower(email)=lower('EMAIL_ADMIN') on conflict(user_id) do update set role='admin', is_active=true;
+- Thu hồi quyền: update private.user_roles set is_active=false where user_id=(select id from auth.users where lower(email)=lower('EMAIL_ADMIN'));
+- Chỉ thực hiện trong Supabase SQL Editor bởi chủ sở hữu dự án.
 
+ACCESS KEY (TÙY CHỌN)
+- Chạy access_keys_setup.sql sau secure_roles_setup.sql.
+- Key chỉ được lưu dạng SHA-256 hash trong database.
+- Hiện tại hệ thống key chưa phải cổng bắt buộc bảo vệ toàn bộ website; không quảng cáo là đã khóa mọi truy cập bằng key.
 
-CHẾ ĐỘ PRANK MODE (BẢN CẬP NHẬT)
-- Trong ADMIN, chọn một người ở mục PRANK MODE rồi nhấn HIỆN KẾT QUẢ TROLL.
-- LIVE sẽ hiện người được chọn cùng nhãn KẾT QUẢ TROLL — KHÔNG PHẢI KẾT QUẢ THẬT.
-- Lịch sử cũng ghi rõ TROLL; không sửa/xóa kết quả quay ngẫu nhiên thật.
-- Nếu đã chạy SQL cũ, chạy riêng lệnh này trong Supabase SQL Editor:
-  alter table public.spins add column if not exists is_prank boolean not null default false;
+GIAO DIỆN
+- NORMAL MODE: giao diện gọn, hiệu ứng tối thiểu.
+- ANIMATION MODE: hiệu ứng chuyển sắc, viền phát sáng và animation nhẹ.
+- Tùy chọn giao diện được lưu trên trình duyệt hiện tại.
+- Hỗ trợ bố cục desktop và màn hình điện thoại; vẫn cần kiểm thử trên Windows 10/11 và Android thực tế.
 
-
-THƯ VIỆN THEME (BẢN CẬP NHẬT)
-- Có 24 phong cách nền vòng quay độc lập, chia nhóm Gaming, Anime, Hiệu ứng, Đặc biệt, Theo mùa và Tối giản.
-- Dùng ô tìm kiếm hoặc bộ lọc để chọn theme, nhấn vào thẻ theme để áp dụng.
-- Theme được lưu trên Supabase app_settings và đồng bộ sang màn hình LIVE theo realtime.
-- Nếu đã chạy SQL cũ, chạy phần SQL tạo bảng app_settings ở cuối file supabase_setup.sql trong Supabase SQL Editor.
-
-
-PHẦN 4 — SUPER ADMIN OWNER CONTROL (BẢN QUẢN LÝ ACCESS KEY)
-1. Mở Supabase > SQL Editor > New query.
-2. Mở file access_keys_setup.sql trong GitHub, sao chép toàn bộ và chạy trong SQL Editor.
-3. Đăng nhập MAXIM SPIN bằng tài khoản SUPER ADMIN đã được cấu hình trong secure setup V2.
-4. Trong bảng điều khiển, mở mục MAXIM OWNER CONTROL.
-5. Tạo key với tên ghi chú, số thiết bị tối đa (1–20) và ngày hết hạn (nếu cần).
-6. Sao chép key ngay khi tạo. Key thô chỉ hiển thị một lần; cơ sở dữ liệu chỉ lưu SHA-256 hash.
-7. Có thể khóa key, mở lại key hoặc xóa các thiết bị đã đăng ký của key.
-8. Mục OWNER CONTROL chỉ hiển thị cho SUPER ADMIN; ADMIN thường không có quyền quản lý key.
-
-LƯU Ý VỀ PHẠM VI HIỆN TẠI
-- Migration này tạo cơ sở dữ liệu key, giới hạn thiết bị và RPC xác thực key ở phía Supabase.
-- Bảng quản trị cho phép chủ sở hữu tạo/khóa key, đặt ngày hết hạn, xem số thiết bị và xóa đăng ký thiết bị.
-- Chưa bật cổng nhập key cho người dùng cuối trong toàn bộ website; do đó chưa được coi là đã khóa mọi lượt truy cập website bằng key.
-- Thu hồi key được áp dụng ở lần xác thực tiếp theo. Muốn ngắt phiên đang mở ngay lập tức, cần bổ sung kiểm tra định kỳ hoặc quản lý session ở backend.
-- Không chia sẻ key SUPER ADMIN, mật khẩu Supabase hoặc secret/service_role key.
-
-
-PHẦN 5 — ĐĂNG KÝ USER CÓ DUYỆT (BẢN NHIỀU TÀI KHOẢN)
-1. Mở Supabase > SQL Editor > New query.
-2. Mở file user_approval_setup.sql trong GitHub, sao chép toàn bộ và chạy.
-3. Trong Supabase > Authentication > Providers > Email:
-   - Bật Allow new users to sign up.
-   - Tắt Confirm email nếu muốn người dùng đăng ký bằng username không cần email thật.
-   - Tên đăng nhập được ánh xạ nội bộ thành username@users.maximspin.local; người dùng chỉ cần nhớ username và mật khẩu.
-4. Giữ kín tài khoản SUPER ADMIN. Người dùng mới mở link:
-   https://t65095319-svg.github.io/maxim-spin/?view=user
-5. Người dùng tự đăng ký username + password. Trigger trong Supabase tự tạo trạng thái pending.
-6. SUPER ADMIN đăng nhập link ADMIN như trước, vào MAXIM OWNER CONTROL > YÊU CẦU ĐĂNG KÝ CHỜ DUYỆT, nhấn DUYỆT hoặc TỪ CHỐI.
-7. Người dùng đăng nhập lại hoặc nhấn KIỂM TRA TRẠNG THÁI DUYỆT. Chỉ trạng thái approved mới mở ứng dụng.
-8. Dữ liệu participants, gifts, spins và user_app_settings được phân vùng theo auth.uid() bằng RLS; tài khoản thường chỉ đọc/ghi dữ liệu của chính mình.
-
-LƯU Ý
-- Chạy migration này sau supabase_setup.sql và sau khi các hàm public.is_admin() / public.is_super_admin() đã tồn tại.
-- Không bật email confirmation nếu dùng username giả lập như hướng dẫn; nếu bật, Supabase sẽ yêu cầu xác nhận email không có thật.
-- Các bản ghi cũ chưa có owner_id sẽ vẫn thuộc phạm vi quản trị viên; không tự động chuyển cho tài khoản người dùng mới.
-- Bản migration hiện tại dùng bảng user_app_settings riêng cho cài đặt của USER để không xung đột khóa chính app_settings cũ của ADMIN. Không dùng bản SQL cũ đã tải trước đây.
-- LIVE DISPLAY công khai cũ chưa được chuyển sang cơ chế token theo từng user trong migration này. Không dùng link display công khai cho dữ liệu riêng của người dùng cho đến khi cấu hình chia sẻ LIVE riêng được bổ sung.
-
-
-CHẾ ĐỘ GIAO DIỆN KÉP (BẢN CẬP NHẬT)
-- NORMAL MODE: giao diện gọn, hiệu ứng tối thiểu, ưu tiên dễ nhìn.
-- ANIMATION MODE: nền chuyển sắc chuyển động, viền phát sáng, vòng viền và nút trung tâm có hiệu ứng nhẹ.
-- Nút chuyển chế độ nằm trên thanh đầu trang. Lựa chọn chỉ lưu trên trình duyệt hiện tại, không thay đổi dữ liệu hay tài khoản.
-- Hiệu ứng tự giảm khi thiết bị bật cài đặt Reduce Motion.
+CHỨC NĂNG CHƯA ĐƯỢC XÁC NHẬN
+- MODE 3 chưa được xác nhận vận hành thực tế; không dùng dữ liệu thật để thử trước khi hoàn tất kiểm thử và migration.
+- Mystic Blossom hiện mới là giao diện màu/hiệu ứng; chưa xác nhận có video nền MP4 được host.
+- TikTok LIVE chưa tự động nhận sự kiện quà tặng nếu chưa có bộ nhận sự kiện riêng.
