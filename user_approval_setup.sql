@@ -56,6 +56,20 @@ create index if not exists gifts_owner_id_idx on public.gifts(owner_id);
 create index if not exists spins_owner_id_idx on public.spins(owner_id);
 create unique index if not exists app_settings_owner_key_uidx on public.app_settings(owner_id, key);
 
+-- Remove every pre-existing policy on tenant tables so no permissive legacy policy can bypass isolation.
+do $
+declare p record;
+begin
+  for p in
+    select schemaname, tablename, policyname
+    from pg_policies
+    where schemaname = 'public'
+      and tablename in ('participants','gifts','spins','app_settings')
+  loop
+    execute format('drop policy if exists %I on %I.%I', p.policyname, p.schemaname, p.tablename);
+  end loop;
+end $;
+
 -- Remove old broad/public policies that exposed everybody's rows.
 drop policy if exists "public read participants" on public.participants;
 drop policy if exists "admin manage participants" on public.participants;
