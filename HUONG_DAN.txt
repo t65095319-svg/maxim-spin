@@ -1,0 +1,63 @@
+MAXIM SPIN PRO — HƯỚNG DẪN CÀI ĐẶT
+
+CẤU TRÚC
+- index.html: trang quản trị và màn hình LIVE (cùng một file).
+- config.js: cấu hình kết nối Supabase.
+- supabase_setup.sql: tạo bảng, quyền truy cập và realtime.
+
+PHẦN 1 — TẠO MÁY CHỦ SUPABASE
+1. Mở https://supabase.com/ và tạo tài khoản/dự án mới.
+2. Chọn mật khẩu database mạnh và lưu ở nơi an toàn.
+3. Vào SQL Editor > New query.
+4. Mở supabase_setup.sql, sao chép toàn bộ nội dung, dán vào SQL Editor rồi nhấn Run.
+5. Vào Project Settings > API (hoặc Data API/API Keys tùy giao diện).
+6. Sao chép Project URL và anon/public key. KHÔNG sao chép service_role/secret key.
+7. Mở config.js, điền hai giá trị:
+   window.MAXIM_SUPABASE_URL = "https://....supabase.co";
+   window.MAXIM_SUPABASE_ANON_KEY = "eyJ...";
+8. Lưu lại.
+
+PHẦN 2 — TẠO TÀI KHOẢN ADMIN
+1. Supabase > Authentication > Users > Add user.
+2. Tạo email và mật khẩu admin của mày.
+3. Nếu không cần đăng ký công khai, vào Authentication > Providers/Sign-in và tắt public signups.
+4. Chỉ người có tài khoản trong dự án mới được thao tác dữ liệu. Không chia sẻ tài khoản admin.
+
+PHẦN 3 — ĐƯA LÊN GITHUB PAGES
+1. Tạo repository GitHub Public.
+2. Upload cả index.html và config.js (có thể upload README và file SQL để lưu hướng dẫn; không cần public SQL).
+3. Settings > Pages > Deploy from a branch > main > /(root) > Save.
+4. Chờ GitHub Pages xuất bản.
+
+LINK
+- Admin: https://TEN-TAI-KHOAN.github.io/TEN-REPO/
+- LIVE:  https://TEN-TAI-KHOAN.github.io/TEN-REPO/?view=display
+
+DÙNG TRÊN LIVE STUDIO
+1. Mở link LIVE trong trình duyệt để kiểm tra.
+2. Trong TikTok LIVE Studio, thêm Browser source / nguồn trình duyệt.
+3. Dán link LIVE, chỉnh kích thước phù hợp với khung stream.
+
+LƯU Ý QUAN TRỌNG
+- Cả admin và LIVE phải dùng cùng Project URL + anon public key.
+- Trang admin cần đăng nhập. Trang LIVE chỉ đọc dữ liệu và nhận cập nhật realtime.
+- Bản này cho phép thêm/xóa người chơi thủ công và ghi quà tặng thủ công. Chưa tự đọc sự kiện TikTok LIVE.
+- Không dùng quà tặng trả phí để đổi lấy lượt tham gia quay; bảng quà tặng chỉ là thống kê riêng.
+- Kết quả được chọn ngẫu nhiên từ danh sách người chơi tại thời điểm bấm quay.
+- Không đưa service_role key, mật khẩu, token cá nhân lên GitHub hoặc chia sẻ cho người khác.
+- GitHub Pages là website công khai; tên người chơi/ID và kết quả có thể được người xem nhìn thấy.
+
+
+CHẾ ĐỘ PRANK MODE (BẢN CẬP NHẬT)
+- Trong ADMIN, chọn một người ở mục PRANK MODE rồi nhấn HIỆN KẾT QUẢ TROLL.
+- LIVE sẽ hiện người được chọn cùng nhãn KẾT QUẢ TROLL — KHÔNG PHẢI KẾT QUẢ THẬT.
+- Lịch sử cũng ghi rõ TROLL; không sửa/xóa kết quả quay ngẫu nhiên thật.
+- Nếu đã chạy SQL cũ, chạy riêng lệnh này trong Supabase SQL Editor:
+  alter table public.spins add column if not exists is_prank boolean not null default false;
+
+
+THƯ VIỆN THEME (BẢN CẬP NHẬT)
+- Có 24 phong cách nền vòng quay độc lập, chia nhóm Gaming, Anime, Hiệu ứng, Đặc biệt, Theo mùa và Tối giản.
+- Dùng ô tìm kiếm hoặc bộ lọc để chọn theme, nhấn vào thẻ theme để áp dụng.
+- Theme được lưu trên Supabase app_settings và đồng bộ sang màn hình LIVE theo realtime.
+- Nếu đã chạy SQL cũ, chạy phần SQL tạo bảng app_settings ở cuối file supabase_setup.sql trong Supabase SQL Editor.
