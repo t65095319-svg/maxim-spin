@@ -34,8 +34,8 @@ begin
   end if;
 
   -- The narrow token RPC relies on PostgreSQL's built-in SHA-256 bytea function.
-  if to_regprocedure('pg_catalog.sha256(bytea)') is null then
-    raise exception 'MAXIM upgrade stopped: pg_catalog.sha256(bytea) is unavailable on this database.';
+  if to_regprocedure('public.digest(bytea,text)') is null then
+    raise exception 'MAXIM upgrade stopped: public.digest(bytea,text) is unavailable on this database.';
   end if;
 
   -- Required legacy tables must exist. Do not create empty replacements.
@@ -492,7 +492,7 @@ begin
       replace(pg_catalog.gen_random_uuid()::text,'-','') ||
       replace(pg_catalog.gen_random_uuid()::text,'-','');
     insert into public.display_shares(owner_id,token_hash,is_active,created_at,revoked_at)
-    values(auth.uid(),encode(pg_catalog.sha256(convert_to(v_token,'UTF8')),'hex'),true,now(),null)
+    values(auth.uid(),encode(public.digest(convert_to(v_token,'UTF8'),'sha256'),'hex'),true,now(),null)
     on conflict(owner_id) do update
       set token_hash=excluded.token_hash,is_active=true,created_at=now(),revoked_at=null;
     return v_token;
@@ -523,7 +523,7 @@ begin
 
     select owner_id into v_owner
     from public.display_shares
-    where token_hash=encode(pg_catalog.sha256(convert_to(p_token,'UTF8')),'hex')
+    where token_hash=encode(public.digest(convert_to(p_token,'UTF8'),'sha256'),'hex')
       and is_active=true;
 
     if v_owner is null then
