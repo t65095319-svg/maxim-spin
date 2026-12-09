@@ -26,7 +26,6 @@ jobs:
           from html.parser import HTMLParser
           from pathlib import Path
           import re
-          import re
           class Scripts(HTMLParser):
               def __init__(self):
                   super().__init__(); self.in_script=False; self.external=False; self.parts=[]; self.current=[]
@@ -53,6 +52,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           index=Path('index.html').read_text(encoding='utf-8')
           display=Path('display_share_setup.sql').read_text(encoding='utf-8')
           hardening=Path('hardening_patch.sql').read_text(encoding='utf-8')
