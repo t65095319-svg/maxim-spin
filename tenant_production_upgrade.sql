@@ -70,8 +70,8 @@ begin
 
   foreach v_table in array array['participants','gifts','spins','app_settings','user_roles'] loop
     execute format(
-      'create table if not exists private.maxim_upgrade_20261209_%I_backup as select * from public.%I',
-      v_table,v_table
+      'create table if not exists private.%I as select * from public.%I',
+      'maxim_upgrade_20261209_' || v_table || '_backup',v_table
     );
     execute format('select count(*) from public.%I',v_table) into v_count;
     insert into private.maxim_upgrade_20261209_manifest(table_name,row_count)
