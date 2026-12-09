@@ -33,13 +33,13 @@ policies as (
 ),
 grants as (
   select t.table_name,
-    has_table_privilege('anon',format('public.%I',t.table_name),'SELECT') as anon_select,
-    has_table_privilege('authenticated',format('public.%I',t.table_name),'SELECT') as auth_select,
-    has_table_privilege('authenticated',format('public.%I',t.table_name),'INSERT') as auth_insert,
-    has_table_privilege('authenticated',format('public.%I',t.table_name),'UPDATE') as auth_update,
-    has_table_privilege('authenticated',format('public.%I',t.table_name),'DELETE') as auth_delete
+    has_table_privilege('anon',c.oid,'SELECT') as anon_select,
+    has_table_privilege('authenticated',c.oid,'SELECT') as auth_select,
+    has_table_privilege('authenticated',c.oid,'INSERT') as auth_insert,
+    has_table_privilege('authenticated',c.oid,'UPDATE') as auth_update,
+    has_table_privilege('authenticated',c.oid,'DELETE') as auth_delete
   from target_tables t
-  where to_regclass(format('public.%I',t.table_name)) is not null
+  join pg_class c on c.oid=to_regclass(format('public.%I',t.table_name))
 ),
 functions as (
   select n.nspname as schema_name,p.proname,
