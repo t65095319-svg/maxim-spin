@@ -31,8 +31,35 @@ const save=()=>{localStorage.setItem('maxim_pro_players',JSON.stringify(people))
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function render(){ $('count').textContent=people.length;$('turns').textContent=turns;$('credits').textContent=credits.toLocaleString('vi-VN');$('players').innerHTML=people.map((p,i)=>'<div class="player"><b>'+safe(p)+'</b><button class="danger" data-remove="'+i+'">×</button></div>').join('')||'<div class="muted">Chưa có người chơi.</div>';$('gridPlayers').innerHTML=people.map((p,i)=>'<div class="tile" data-tile="'+i+'">'+safe(p)+'</div>').join('')||'<div class="muted">Chưa có dữ liệu.</div>';$('weights').innerHTML=people.map((p,i)=>'<div class="row" style="margin:7px 0"><span style="flex:1">'+safe(p)+'</span><input data-weight="'+i+'" type="number" min="1" max="100" value="'+(weights[p]||1)+'" style="max-width:100px"></div>').join('')||'<p class="muted">Thêm người chơi trước.</p>';$('history').innerHTML=history.slice().reverse().slice(0,25).map(h=>'<div>'+safe(h.time)+' • <b>'+safe(h.name)+'</b> <span class="muted">'+safe(h.mode)+'</span></div>').join('')||'<div class="muted">Chưa có lượt quay.</div>';$('status').textContent='Sẵn sàng • '+people.length+' người chơi';save()}
 function pick(weighted=false){if(!people.length)return null;if(!weighted)return people[Math.floor(Math.random()*people.length)];let vals=people.map(p=>Math.max(1,Math.min(100,Number(weights[p])||1))),sum=vals.reduce((a,b)=>a+b,0),r=Math.random()*sum;for(let i=0;i<people.length;i++){r-=vals[i];if(r<0)return people[i]}return people.at(-1)}
-function record(name,mode){turns++;history.push({name,mode,time:new Date().toLocaleTimeString('vi-VN')});credits+=10;if($('winnerRule').value==='remove')people=people.filter(p=>p!==name);render()}
-function spin(mode='LuckySpin'){if(!people.length){alert('Thêm người chơi trước nhé.');return}const name=pick(mode==='Proportional');$('wheel').animate([{transform:'rotate(0)'},{transform:'rotate(1080deg)'}],{duration:1500,easing:'cubic-bezier(.12,.7,.12,1)'});$('winner').textContent='🏆 '+name;record(name,mode)}
+function record(name,mode){turns++;history.push({name,mode,time:new Date().toLocaleTimeString('vi-VN')});credits+=10;render()}
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function drawOne(mode='Quay thủ công'){
+ if(busy||people.length<2)return null;
+ busy=true;$('spinBtn').disabled=true;$('autoBtn').disabled=true;
+ const name=pick(false);$('winner').textContent='ĐANG QUAY...';
+ const anim=$('wheel').animate([{transform:'rotate(0)'},{transform:'rotate(1440deg)'}],{duration:1500,easing:'cubic-bezier(.12,.7,.12,1)'});
+ await anim.finished.catch(()=>{});
+ $('winner').textContent='ĐÃ LOẠI: '+name;
+ people=people.filter(p=>p!==name);record(name,mode);busy=false;
+ $('spinBtn').disabled=people.length<2;$('autoBtn').disabled=people.length<2;
+ return name;
+}
+async function manualSpin(){
+ if(auto||busy)return;
+ if(people.length<2)return alert('Cần ít nhất 2 người để bắt đầu.');
+ await drawOne('Quay thủ công');
+ if(people.length===1)$('winner').textContent='👑 NGƯỜI CUỐI CÙNG: '+people[0];
+}
+async function startAuto(){
+ if(auto||busy)return;
+ if(people.length<2)return alert('Cần ít nhất 2 người để bắt đầu.');
+ auto=true;const runId=++autoRunId;$('stopAutoBtn').disabled=false;$('autoBtn').disabled=true;
+ $('spinModeStatus').textContent='Đang tự động quay và loại từng người. Có thể bấm DỪNG.';
+ while(auto&&runId===autoRunId&&people.length>1){await drawOne('Tự động loại');if(auto&&people.length>1)await wait(650)}
+ auto=false;$('stopAutoBtn').disabled=true;$('autoBtn').disabled=people.length<2;$('spinBtn').disabled=people.length<2;
+ if(people.length===1){$('winner').textContent='👑 NGƯỜI CUỐI CÙNG: '+people[0];$('spinModeStatus').textContent='Hoàn tất! Người cuối cùng được giữ lại.'}
+ else $('spinModeStatus').textContent='Đã dừng tự động. Có thể tiếp tục sau.';
+}
 $('addPlayer').onclick=()=>{let p=$('newPlayer').value.trim();if(!p)return;if(people.includes(p))return alert('Tên đã có trong danh sách.');people.push(p);$('newPlayer').value='';render()};
 $('newPlayer').addEventListener('keydown',e=>{if(e.key==='Enter')$('addPlayer').click()});
 $('players').onclick=e=>{let i=e.target.dataset.remove;if(i!==undefined){people.splice(Number(i),1);render()}};
