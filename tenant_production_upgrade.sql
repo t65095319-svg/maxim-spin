@@ -24,6 +24,7 @@ declare
   v_count bigint;
   v_table text;
   v_col_type text;
+  v_has_conflict boolean;
   v_policy record;
 begin
   -- Fail closed if the owner UUID discovered in the current SUPER ADMIN
@@ -49,11 +50,14 @@ begin
       raise exception 'MAXIM upgrade stopped: public.%.owner_id exists but is not UUID.',v_table;
     end if;
 
-    if v_col_type='uuid' and exists (
-      execute format('select exists(select 1 from public.%I where owner_id is not null and owner_id <> $1)',v_table)
-      using v_owner
-    ) then
-      raise exception 'MAXIM upgrade stopped: public.% already contains rows owned by a different account. Review before migrating.',v_table;
+    if v_col_type='uuid' then
+      execute format(
+        'select exists(select 1 from public.%I where owner_id is not null and owner_id <> $1)',
+        v_table
+      ) into v_has_conflict using v_owner;
+      if v_has_conflict then
+        raise exception 'MAXIM upgrade stopped: public.% already contains rows owned by a different account. Review before migrating.',v_table;
+      end if;
     end if;
   end loop;
 
