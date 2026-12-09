@@ -63,4 +63,48 @@ jobs:
           secret_assignment = r"""window\.[a-z0-9_]+\s*=\s*[\"'](?:service_role|sb_secret)"""
           assert not any(re.search(secret_assignment, line) for line in config.splitlines()), 'Secret key assignment found in config.js'
           print('Critical static security checks passed.')
+      - name: Check tenant isolation, RPC and UI invariants
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          index=Path('index.html').read_text(encoding='utf-8')
+          pro=Path('pro.html').read_text(encoding='utf-8')
+          roles=Path('secure_roles_setup.sql').read_text(encoding='utf-8').lower()
+          tenants=Path('user_approval_setup.sql').read_text(encoding='utf-8').lower()
+          display=Path('display_share_setup.sql').read_text(encoding='utf-8').lower()
+          hardening=Path('hardening_patch.sql').read_text(encoding='utf-8').lower()
+
+          # The starter policies must be removed before tenant-scoped policies are installed.
+          for policy in ('public read participants','admin manage participants','public read gifts','admin insert gifts','public read spins','admin insert spins','public read app settings','admin manage app settings'):
+              assert policy in roles.lower(), f'Missing fail-closed removal for starter policy: {policy}'
+          assert 'drop policy if exists' in tenants and 'where schemaname=\'public\'' in tenants
+          assert 'user_id=auth.uid() or private.is_super_admin()' in tenants
+          for table in ('participants','gifts','spins'):
+              assert f'alter table public.{table} enable row level security' in tenants
+              assert f'owner_id=auth.uid()' in tenants, f'Missing owner scope for {table}'
+              for operation in ('select','insert','update','delete'):
+                  assert re.search(r'create policy[^;]+ on public\\.'+table+r' for '+operation+r'\\b', tenants), f'Missing {operation} policy for {table}'
+
+          # MODE 3 must deduct coins and write the spin in one transaction, scoped to the caller.
+          mode3=tenants.split('create or replace function public.maxim_complete_mode3_spin',1)[-1]
+          assert 'coin_balance>=10' in mode3 and 'owner_id=auth.uid()' in mode3
+          assert 'insert into public.spins' in mode3 and 'raise exception' in mode3
+          gift=tenants.split('create or replace function public.maxim_record_gift',1)[-1].split('create index',1)[0]
+          assert 'coin_balance=coin_balance+p_coin_value' in gift
+          assert 'insert into public.gifts' in gift and 'p_quantity < 1' in gift
+
+          # LIVE share links are hashed, owner-scoped, revocable, and read-only.
+          assert "'sha256'" in display and 'token_hash' in display
+          assert 'where p.owner_id=v_owner' in display and 'where s.owner_id=v_owner' in display
+          assert 'is_active=false' in display and 'maxim_revoke_display_share' in display
+          assert 'maxim_one_active_super_admin' in hardening
+
+          # Admin password visibility is present; role is verified from Supabase RPC, not UI input.
+          assert 'id="toggleAdminPassword"' in index and 'toggleAdminPassword' in index
+          assert "sb.rpc('is_admin')" in index and "sb.rpc('is_super_admin')" in index
+          assert 'data-approve-user' in index and "role!=='SUPER ADMIN'" in index
+          assert 'DEMO MODE' in pro and 'localStorage' in pro
+          print('Tenant isolation, MODE 3, LIVE token and UI regression checks passed.')
+          PY
           PY
