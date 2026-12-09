@@ -33,12 +33,36 @@ begin
     raise exception 'MAXIM upgrade stopped: the existing SUPER ADMIN UUID is not present in auth.users. Verify the owner account before continuing.';
   end if;
 
+  -- The narrow token RPC relies on PostgreSQL's built-in SHA-256 bytea function.
+  if to_regprocedure('pg_catalog.sha256(bytea)') is null then
+    raise exception 'MAXIM upgrade stopped: pg_catalog.sha256(bytea) is unavailable on this database.';
+  end if;
+
   -- Required legacy tables must exist. Do not create empty replacements.
   foreach v_table in array array['participants','gifts','spins','app_settings','user_roles'] loop
     if to_regclass(format('public.%I',v_table)) is null then
       raise exception 'MAXIM upgrade stopped: required legacy table public.% is missing.',v_table;
     end if;
   end loop;
+
+  -- Required columns used by the current UI must be present; do not guess at
+  -- an incompatible legacy schema.
+  if not exists(select 1 from information_schema.columns where table_schema='public' and table_name='participants' and column_name='name')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='participants' and column_name='tiktok_id')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='participants' and column_name='avatar_url')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='participants' and column_name='created_at')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='gifts' and column_name='sender')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='gifts' and column_name='gift_name')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='gifts' and column_name='quantity')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='gifts' and column_name='created_at')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='spins' and column_name='winner_name')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='spins' and column_name='created_at')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='app_settings' and column_name='key')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='app_settings' and column_name='value')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='user_roles' and column_name='user_id')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='user_roles' and column_name='role') then
+    raise exception 'MAXIM upgrade stopped: one or more required legacy columns are missing. Review the preflight output before proceeding.';
+  end if;
 
   -- Never silently take ownership of rows already assigned to another tenant.
   foreach v_table in array array['participants','gifts','spins'] loop
@@ -557,6 +581,21 @@ begin
         execute format('alter publication supabase_realtime add table public.%I',v_table);
       end if;
     end loop;
+  end if;
+
+  -- Verify exact row counts against the pre-upgrade snapshots. No legacy row
+  -- may disappear during tenant ownership or settings migration.
+  if (select count(*) from public.participants) <>
+       (select row_count from private.maxim_upgrade_20261209_manifest where table_name='participants')
+     or (select count(*) from public.gifts) <>
+       (select row_count from private.maxim_upgrade_20261209_manifest where table_name='gifts')
+     or (select count(*) from public.spins) <>
+       (select row_count from private.maxim_upgrade_20261209_manifest where table_name='spins')
+     or (select count(*) from public.app_settings) <>
+       (select row_count from private.maxim_upgrade_20261209_manifest where table_name='app_settings')
+     or (select count(*) from public.admin_app_settings where owner_id=v_owner) <
+       (select row_count from private.maxim_upgrade_20261209_manifest where table_name='app_settings') then
+    raise exception 'MAXIM upgrade stopped: legacy row-count preservation check failed.';
   end if;
 
   -- Final data-integrity assertions: all legacy rows belong to the confirmed owner.
