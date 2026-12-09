@@ -17,6 +17,7 @@ begin;
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
+alter default privileges in schema private revoke all on tables from public,anon,authenticated;
 
 do $$
 declare
