@@ -329,12 +329,12 @@ jobs:
           SELECT public.maxim_create_display_share() AS display_token \gset
           SELECT set_config('maxim.test.display_token', :'display_token', false);
           SET ROLE anon;
-          DO $
+          DO $verify$
           BEGIN
             IF (public.maxim_get_display_data(current_setting('maxim.test.display_token'))->>'valid') <> 'true' THEN
               RAISE EXCEPTION 'Token-based LIVE Display RPC did not return valid data';
             END IF;
-          END $;
+          END $verify$;
           RESET ROLE;
 
           UPDATE public.user_approvals SET status='approved'
