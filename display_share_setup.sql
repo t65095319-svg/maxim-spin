@@ -23,7 +23,7 @@ begin
   end if;
   v_token := replace(pg_catalog.gen_random_uuid()::text,'-','') || replace(pg_catalog.gen_random_uuid()::text,'-','') || replace(pg_catalog.gen_random_uuid()::text,'-','') || replace(pg_catalog.gen_random_uuid()::text,'-','');
   insert into public.display_shares(owner_id, token_hash, is_active, created_at, revoked_at)
-  values(auth.uid(), pg_catalog.md5(v_token), true, now(), null)
+  values(auth.uid(), encode(public.digest(convert_to(v_token, 'UTF8'), 'sha256'), 'hex'), true, now(), null)
   on conflict(owner_id) do update
     set token_hash=excluded.token_hash, is_active=true, created_at=now(), revoked_at=null;
   return v_token;
@@ -60,7 +60,7 @@ begin
   end if;
   select owner_id into v_owner
     from public.display_shares
-   where token_hash=pg_catalog.md5(p_token)
+   where token_hash=encode(public.digest(convert_to(p_token, 'UTF8'), 'sha256'), 'hex')
      and is_active=true;
   if v_owner is null then
     return jsonb_build_object('valid',false,'reason','revoked_or_invalid');
