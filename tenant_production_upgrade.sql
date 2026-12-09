@@ -639,7 +639,7 @@ begin
     on public.user_approvals(status,created_at);
 
 end;
-$;
+$$;
 
 commit;
 
