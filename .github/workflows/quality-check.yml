@@ -107,5 +107,17 @@ jobs:
           assert "sb.rpc('is_admin')" in index and "sb.rpc('is_super_admin')" in index
           assert 'data-approve-user' in index and "role!=='SUPER ADMIN'" in index
           assert 'DEMO MODE' in pro and 'localStorage' in pro
-          print('Tenant isolation, MODE 3, LIVE token and UI regression checks passed.')
+          # Guarded production hardening must preserve token-based LIVE display.
+          audit=Path('database_security_audit.sql').read_text(encoding='utf-8').lower()
+          live_patch=Path('live_display_policy_hardening.sql').read_text(encoding='utf-8').lower()
+          assert 'read-only production security audit' in audit
+          assert 'has_table_privilege' in audit and 'pg_policies' in audit
+          assert not re.search(r'^\\s*(create|alter|drop|insert|update|delete|truncate)\\s', audit, re.M), 'Audit script must be read-only'
+          assert 'required_policy_count <> 12' in live_patch
+          assert 'maxim_get_display_data(text)' in live_patch and 'prosecdef' in live_patch
+          for legacy in ('live_read_participants','live_read_gifts','live_read_spins',
+                         'admins_manage_participants','admins_manage_gifts','admins_manage_spins'):
+              assert f'drop policy if exists {legacy}' in live_patch, f'Missing guarded removal for {legacy}'
+          assert 'drop table' not in live_patch and 'delete from' not in live_patch
+          print('Tenant isolation, MODE 3, LIVE token, guarded migration and UI regression checks passed.')
           PY
