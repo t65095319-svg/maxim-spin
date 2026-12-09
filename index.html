@@ -369,7 +369,58 @@ $('people')?.addEventListener('click',async e=>{const del=e.target.dataset.del;i
 $('addGift')?.addEventListener('click',async()=>{const sender=$('gSender').value.trim(),tiktok_id=$('gId').value.trim(),gift_name=$('gName').value.trim(),quantity=Math.max(1,Number($('gQty').value)||1),coin_value=Math.max(0,Math.floor(Number($('gCoins')?.value)||0));if(!sender||!gift_name)return alert('Nhập tên người gửi và tên quà');if(spinMode==='mode3'){if(!tiktok_id)return alert('MODE 3 cần TikTok ID để cộng xu đúng người.');if(coin_value<=0)return alert('Nhập tổng số xu quà tặng lớn hơn 0.');const {error}=await sb.rpc('maxim_record_gift',{p_sender:sender,p_tiktok_id:tiktok_id,p_gift_name:gift_name,p_quantity:quantity,p_coin_value:coin_value});if(error)return alert('Không cộng được xu. Hãy cập nhật SQL MODE 3 trước. '+error.message)}else{const {error}=await sb.from('gifts').insert({sender,tiktok_id,gift_name,quantity,coin_value});if(error)return alert(error.message)}$('gSender').value=$('gId').value=$('gName').value='';$('gQty').value=1;$('gCoins').value=0;await load()});
 $('themeSearch')?.addEventListener('input',renderThemes);$('themeCategory')?.addEventListener('change',renderThemes);
 $('themeGrid')?.addEventListener('click',async e=>{const btn=e.target.closest('[data-id]');if(!btn)return;const id=btn.dataset.id;applyTheme(id);const {error}=await saveSetting({key:'wheel_theme',value:{id},updated_at:new Date().toISOString()});if(error){alert('Không lưu được theme: '+error.message);return}renderThemes()});
-$('spin')?.addEventListener('click',async()=>{const entries=wheelEntries();if(busy||!entries.length)return alert(spinMode==='mode3'?'Chưa có ai đủ 10 xu để quay.':'Cần ít nhất một người chơi');busy=true;$('spin').disabled=true;const idx=Math.floor(Math.random()*entries.length),winner=entries[idx],n=entries.length,step=2*Math.PI/n,start=angle,turns=7+Math.random()*3,align=(2*Math.PI-((start+idx*step+step/2)%(2*Math.PI)))%(2*Math.PI),finish=start+turns*2*Math.PI+align,duration=5200,t0=performance.now();async function frame(now){const t=Math.min(1,(now-t0)/duration),ease=1-Math.pow(1-t,4);angle=start+(finish-start)*ease;renderWheel();if(t<1)requestAnimationFrame(frame);else{busy=false;$('spin').disabled=false;$('winner').textContent='🏆 '+winner.name;if(spinMode==='mode3'){const {data:remaining,error:mode3Error}=await sb.rpc('maxim_complete_mode3_spin',{p_participant_id:winner.id,p_winner_name:winner.name});if(mode3Error){alert('Không thể hoàn tất lượt quay MODE 3; số xu chưa bị trừ. '+mode3Error.message);await load();return}$('winner').textContent='🏆 '+winner.name+' — CÒN '+remaining+' XU'}else{const {error:spinError}=await sb.from('spins').insert({winner_name:winner.name,is_prank:false});if(spinError){alert('Vòng quay xong nhưng chưa lưu lịch sử: '+spinError.message);await load();return}const {error:removeError}=await sb.from('participants').delete().eq('id',winner.id);if(removeError)alert('Đã lưu người trúng nhưng chưa tự loại khỏi danh sách: '+removeError.message);else $('winner').textContent='🏆 '+winner.name+' — ĐÃ LOẠI KHỎI DANH SÁCH'}await load()}}requestAnimationFrame(frame)});
+$('spin')?.addEventListener('click',async()=>{
+ if(busy)return;
+ const modeAtStart=spinMode;
+ const entries=wheelEntries();
+ if(!entries.length)return alert(modeAtStart==='mode3'?'Chưa có ai đủ 10 xu để quay.':'Cần ít nhất một người chơi');
+ busy=true;
+ $('spin').disabled=true;
+ if($('spinMode'))$('spinMode').disabled=true;
+ const idx=Math.floor(Math.random()*entries.length),winner=entries[idx],n=entries.length;
+ const step=2*Math.PI/n,start=angle,turns=7+Math.random()*3;
+ const align=(2*Math.PI-((start+idx*step+step/2)%(2*Math.PI)))%(2*Math.PI);
+ const finish=start+turns*2*Math.PI+align,duration=5200,t0=performance.now();
+ try{
+  await new Promise(resolve=>{
+   function frame(now){
+    const t=Math.min(1,(now-t0)/duration),ease=1-Math.pow(1-t,4);
+    angle=start+(finish-start)*ease;
+    renderWheel();
+    if(t<1)requestAnimationFrame(frame);else resolve();
+   }
+   requestAnimationFrame(frame);
+  });
+  $('winner').textContent='🏆 '+winner.name;
+  if(modeAtStart==='mode3'){
+   const {data:remaining,error}=await sb.rpc('maxim_complete_mode3_spin',{p_participant_id:winner.id,p_winner_name:winner.name});
+   if(error){
+    alert('Không thể hoàn tất lượt quay MODE 3; số xu chưa bị trừ. '+error.message);
+    await load();
+    return;
+   }
+   $('winner').textContent='🏆 '+winner.name+' — CÒN '+remaining+' XU';
+  }else{
+   const {error:spinError}=await sb.from('spins').insert({winner_name:winner.name,is_prank:false});
+   if(spinError){
+    alert('Vòng quay xong nhưng chưa lưu lịch sử: '+spinError.message);
+    await load();
+    return;
+   }
+   const {error:removeError}=await sb.from('participants').delete().eq('id',winner.id);
+   if(removeError)alert('Đã lưu người trúng nhưng chưa tự loại khỏi danh sách: '+removeError.message);
+   else $('winner').textContent='🏆 '+winner.name+' — ĐÃ LOẠI KHỎI DANH SÁCH';
+  }
+  await load();
+ }catch(error){
+  console.error('MAXIM SPIN operation failed',error);
+  alert('Có lỗi khi hoàn tất vòng quay: '+(error?.message||'Không xác định'));
+ }finally{
+  busy=false;
+  $('spin').disabled=false;
+  if($('spinMode'))$('spinMode').disabled=false;
+ }
+});
 $('showPrank')?.addEventListener('click',async()=>{const id=$('prankTarget').value,target=people.find(p=>p.id===id);if(!target)return alert('Chọn người để troll');if(!confirm('Hiện kết quả TROLL có nhãn rõ ràng trên màn hình LIVE?'))return;const {error}=await sb.from('spins').insert({winner_name:target.name,is_prank:true});if(error)return alert(error.message);await load()});
 $('clearPrank')?.addEventListener('click',async()=>{const {error}=await sb.from('spins').insert({winner_name:'__CLEAR_PRANK__',is_prank:false});if(error)return alert(error.message);await load()});
 $('spinMode')?.addEventListener('change',async()=>{spinMode=$('spinMode').value;const {error}=await saveSetting({key:'spin_mode',value:{mode:spinMode},updated_at:new Date().toISOString()});if(error){alert('Không lưu được chế độ: '+error.message);return}render();});
