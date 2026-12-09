@@ -1,0 +1,63 @@
+name: MAXIM SPIN quality checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check inline JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import re
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.in_script=False; self.external=False; self.parts=[]; self.current=[]
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == 'script':
+                      self.in_script=True; self.external=any(k=='src' for k,v in attrs); self.current=[]
+              def handle_data(self, data):
+                  if self.in_script and not self.external: self.current.append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower() == 'script' and self.in_script:
+                      if not self.external and ''.join(self.current).strip(): self.parts.append(''.join(self.current))
+                      self.in_script=False; self.external=False
+          for name in ('index.html','pro.html'):
+              parser=Scripts(); parser.feed(Path(name).read_text(encoding='utf-8'))
+              for i, script in enumerate(parser.parts, 1):
+                  Path(f'/tmp/{name}.{i}.js').write_text(script, encoding='utf-8')
+                  print(f'{name}: extracted inline script {i}')
+          PY
+          for file in /tmp/index.html.*.js /tmp/pro.html.*.js; do
+            [ -f "$file" ] || continue
+            node --check "$file"
+          done
+      - name: Check critical security invariants
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          index=Path('index.html').read_text(encoding='utf-8')
+          display=Path('display_share_setup.sql').read_text(encoding='utf-8')
+          hardening=Path('hardening_patch.sql').read_text(encoding='utf-8')
+          assert "function safeImageUrl" in index and "u.protocol==='https:'" in index
+          assert "digest(convert_to(v_token" in display and "digest(convert_to(p_token" in display
+          assert "maxim_one_active_super_admin" in hardening
+          assert 'service_role' not in Path('config.js').read_text(encoding='utf-8').lower()
+          print('Critical static security checks passed.')
+          PY
