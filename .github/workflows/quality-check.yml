@@ -142,3 +142,218 @@ jobs:
           assert 'FUNCTION DEFINITION' in sql and 'ROLE REGISTRY' in sql
           print('Production upgrade preflight is read-only and covers policy, grants, role registry and function definitions.')
           PY
+
+      - name: Verify guarded production tenant migration
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          sql=Path('tenant_production_upgrade.sql').read_text(encoding='utf-8')
+          low=sql.lower()
+          assert low.strip().startswith('-- maxim spin pro')
+          assert re.search(r'^begin;\s*$', low, re.M) and re.search(r'^commit;\s*$', low, re.M)
+          assert re.search(r'^end;\s*\$\$;', low, re.M), 'DO block terminator is missing'
+          assert '4b46c366-0965-4a48-823e-9060b28bbd2e' in low
+          assert 'auth.users' in low and 'is not present in auth.users' in low
+          assert 'maxim_upgrade_20261209_manifest' in low and '_backup' in low
+          assert 'owner_id set not null' in low and 'owner_id=v_owner' in low
+          assert 'on conflict(owner_id,key) do update' in low
+          assert 'private.user_roles' in low and "values(v_owner,'super_admin',true)" in low
+          assert 'security definer' in low and 'public.maxim_get_display_data' in low
+          assert "public.digest(convert_to(v_token,'utf8'),'sha256')" in low
+          assert "public.digest(convert_to(p_token,'utf8'),'sha256')" in low
+          assert 'grant execute on function public.maxim_get_display_data(text) to anon,authenticated' in low
+          assert 'revoke all on public.participants,public.gifts,public.spins' in low
+          assert 'has_table_privilege' in low and 'anon_select' in low
+          tenant_policies=re.findall(r'create policy "tenant (?:participants|gifts|spins) (?:select|insert|update|delete)"',low)
+          assert len(tenant_policies)==12, f'Expected 12 tenant policies, found {len(tenant_policies)}'
+          assert 'legacy row-count preservation check failed' in low
+          assert 'final owner_id verification failed' in low
+          assert not re.search(r'^\s*(delete\s+from|drop\s+table|truncate\s)',low,re.M), 'Migration must not delete or truncate legacy data'
+          print('Guarded tenant migration static safety checks passed.')
+          PY
+
+
+  postgres-migration-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create Supabase-compatible legacy fixture
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (
+            id uuid PRIMARY KEY,
+            email text,
+            raw_user_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb
+          );
+          CREATE FUNCTION auth.uid() RETURNS uuid
+          LANGUAGE sql STABLE
+          AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+          CREATE EXTENSION pgcrypto WITH SCHEMA public;
+
+          CREATE SCHEMA private;
+          CREATE TABLE public.participants (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            name text NOT NULL,
+            tiktok_id text DEFAULT '',
+            avatar_url text,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          CREATE TABLE public.gifts (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            sender text NOT NULL,
+            tiktok_id text DEFAULT '',
+            gift_name text NOT NULL,
+            quantity integer NOT NULL DEFAULT 1 CHECK(quantity>0),
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          CREATE TABLE public.spins (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            winner_name text NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            is_prank boolean NOT NULL DEFAULT false
+          );
+          CREATE TABLE public.app_settings (
+            key text PRIMARY KEY,
+            value jsonb NOT NULL DEFAULT '{}'::jsonb,
+            updated_at timestamptz NOT NULL DEFAULT now()
+          );
+          CREATE TABLE public.user_roles (
+            user_id uuid NOT NULL,
+            role text NOT NULL DEFAULT 'admin',
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+
+          INSERT INTO auth.users(id,email) VALUES
+            ('4b46c366-0965-4a48-823e-9060b28bbd2e','owner@example.test'),
+            ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','userb@example.test');
+          INSERT INTO public.user_roles(user_id,role)
+            VALUES('4b46c366-0965-4a48-823e-9060b28bbd2e','admin');
+          INSERT INTO public.participants(name,tiktok_id,avatar_url)
+            VALUES ('Legacy 1','@legacy1',NULL),('Legacy 2','@legacy2',NULL),('Legacy 3','@legacy3',NULL);
+          INSERT INTO public.spins(winner_name)
+            SELECT 'Legacy winner '||g FROM generate_series(1,21) g;
+          INSERT INTO public.app_settings(key,value)
+            VALUES ('wheel_theme','{"id":"cyber"}'::jsonb),('spin_mode','{"mode":"mode1"}'::jsonb);
+
+          ALTER TABLE public.participants ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.gifts ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.spins ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
+
+          CREATE FUNCTION private.is_super_admin() RETURNS boolean
+          LANGUAGE sql STABLE AS $$
+            SELECT auth.uid()='4b46c366-0965-4a48-823e-9060b28bbd2e'::uuid
+          $$;
+          CREATE FUNCTION private.is_admin() RETURNS boolean
+          LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
+          AS $$
+            SELECT private.is_super_admin() OR EXISTS (
+              SELECT 1 FROM public.user_roles r
+              WHERE r.user_id=auth.uid() AND r.role='admin'
+            )
+          $$;
+          CREATE FUNCTION public.is_admin() RETURNS boolean
+          LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
+          AS $$ SELECT private.is_admin() $$;
+          CREATE FUNCTION public.is_super_admin() RETURNS boolean
+          LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
+          AS $$ SELECT private.is_super_admin() $$;
+
+          CREATE POLICY live_read_participants ON public.participants FOR SELECT TO anon,authenticated USING(true);
+          CREATE POLICY admins_manage_participants ON public.participants FOR ALL TO authenticated USING(private.is_admin()) WITH CHECK(private.is_admin());
+          CREATE POLICY live_read_gifts ON public.gifts FOR SELECT TO anon,authenticated USING(true);
+          CREATE POLICY admins_manage_gifts ON public.gifts FOR ALL TO authenticated USING(private.is_admin()) WITH CHECK(private.is_admin());
+          CREATE POLICY live_read_spins ON public.spins FOR SELECT TO anon,authenticated USING(true);
+          CREATE POLICY admins_manage_spins ON public.spins FOR ALL TO authenticated USING(private.is_admin()) WITH CHECK(private.is_admin());
+          CREATE POLICY live_read_settings ON public.app_settings FOR SELECT TO anon,authenticated USING(true);
+          CREATE POLICY admins_manage_settings ON public.app_settings FOR ALL TO authenticated USING(private.is_admin()) WITH CHECK(private.is_admin());
+          CREATE POLICY read_own_role_or_super_admin ON public.user_roles FOR SELECT TO authenticated
+            USING(user_id=auth.uid() OR private.is_super_admin());
+          CREATE POLICY super_admin_insert_admin ON public.user_roles FOR INSERT TO authenticated
+            WITH CHECK(private.is_super_admin());
+
+          GRANT SELECT ON public.participants,public.gifts,public.spins,public.app_settings TO anon;
+          GRANT ALL ON public.participants,public.gifts,public.spins,public.app_settings,public.user_roles TO authenticated;
+          SQL
+      - name: Execute guarded tenant migration against PostgreSQL 16 fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tenant_production_upgrade.sql
+      - name: Verify tenant isolation, owner preservation and token LIVE RPC
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF (SELECT count(*) FROM public.participants) <> 3 THEN RAISE EXCEPTION 'Legacy participant rows changed'; END IF;
+            IF (SELECT count(*) FROM public.spins) <> 21 THEN RAISE EXCEPTION 'Legacy spin rows changed'; END IF;
+            IF (SELECT count(*) FROM public.admin_app_settings WHERE owner_id='4b46c366-0965-4a48-823e-9060b28bbd2e') <> 2 THEN RAISE EXCEPTION 'Legacy settings not copied'; END IF;
+            IF (SELECT count(*) FROM private.user_roles WHERE role='super_admin' AND is_active) <> 1 THEN RAISE EXCEPTION 'Expected one active super admin'; END IF;
+            IF (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename IN ('participants','gifts','spins')) <> 12 THEN RAISE EXCEPTION 'Tenant policy count incorrect'; END IF;
+            IF has_table_privilege('anon','public.participants','SELECT')
+              OR has_table_privilege('anon','public.gifts','SELECT')
+              OR has_table_privilege('anon','public.spins','SELECT')
+              OR has_table_privilege('anon','public.app_settings','SELECT') THEN
+              RAISE EXCEPTION 'Anonymous direct table access remains';
+            END IF;
+            IF NOT has_function_privilege('anon','public.maxim_get_display_data(text)','EXECUTE') THEN RAISE EXCEPTION 'Anon LIVE RPC execute missing'; END IF;
+            IF NOT (SELECT prosecdef FROM pg_proc WHERE oid='public.maxim_get_display_data(text)'::regprocedure) THEN RAISE EXCEPTION 'LIVE RPC is not SECURITY DEFINER'; END IF;
+          END $$;
+
+          SET request.jwt.claim.sub='4b46c366-0965-4a48-823e-9060b28bbd2e';
+          SELECT public.maxim_create_display_share() AS display_token \gset
+          SELECT set_config('maxim.test.display_token', :'display_token', false);
+          SET ROLE anon;
+          DO $verify$
+          BEGIN
+            IF (public.maxim_get_display_data(current_setting('maxim.test.display_token'))->>'valid') <> 'true' THEN
+              RAISE EXCEPTION 'Token-based LIVE Display RPC did not return valid data';
+            END IF;
+          END $verify$;
+          RESET ROLE;
+
+          UPDATE public.user_approvals SET status='approved'
+          WHERE user_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+          SET ROLE authenticated;
+          SET request.jwt.claim.sub='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+          INSERT INTO public.participants(name,tiktok_id) VALUES('Tenant B','@tenantb');
+          DO $$
+          BEGIN
+            IF (SELECT count(*) FROM public.participants) <> 1 THEN RAISE EXCEPTION 'Tenant B can see another tenant''s participants'; END IF;
+          END $$;
+          RESET ROLE;
+
+          SET ROLE authenticated;
+          SET request.jwt.claim.sub='4b46c366-0965-4a48-823e-9060b28bbd2e';
+          DO $$
+          BEGIN
+            IF (SELECT count(*) FROM public.participants) <> 4 THEN RAISE EXCEPTION 'Owner cannot see all owned legacy rows'; END IF;
+            IF NOT public.is_super_admin() THEN RAISE EXCEPTION 'Owner lost SUPER ADMIN'; END IF;
+          END $$;
+          RESET ROLE;
+          SQL
