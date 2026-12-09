@@ -146,13 +146,22 @@ begin
       foreign key(owner_id) references auth.users(id) on delete cascade;
   end if;
 
-  -- Columns expected by the current application and MODE 3.
-  alter table public.participants
-    add column if not exists coin_balance integer not null default 0;
-  alter table public.gifts
-    add column if not exists coin_value integer not null default 0;
-  alter table public.spins
-    add column if not exists is_prank boolean not null default false;
+  -- Columns expected by the current application and MODE 3. Normalize nullable
+  -- legacy variants before enforcing defaults and NOT NULL.
+  alter table public.participants add column if not exists coin_balance integer;
+  alter table public.gifts add column if not exists coin_value integer;
+  alter table public.spins add column if not exists is_prank boolean;
+
+  update public.participants set coin_balance=0 where coin_balance is null;
+  update public.gifts set coin_value=0 where coin_value is null;
+  update public.spins set is_prank=false where is_prank is null;
+
+  alter table public.participants alter column coin_balance set default 0;
+  alter table public.participants alter column coin_balance set not null;
+  alter table public.gifts alter column coin_value set default 0;
+  alter table public.gifts alter column coin_value set not null;
+  alter table public.spins alter column is_prank set default false;
+  alter table public.spins alter column is_prank set not null;
 
   if not exists (select 1 from pg_constraint where conname='participants_coin_balance_nonnegative' and conrelid='public.participants'::regclass) then
     alter table public.participants add constraint participants_coin_balance_nonnegative check (coin_balance >= 0);
