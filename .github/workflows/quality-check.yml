@@ -122,5 +122,10 @@ jobs:
           assert 'drop table' not in live_patch and 'delete from' not in live_patch
           guide=Path('HUONG_DAN.txt').read_text(encoding='utf-8')
           assert r'\n-' not in guide, 'Guide contains literal escaped newline sequences'
+          spin_handler=index.split("$('spin')?.addEventListener('click'",1)[-1].split("$('showPrank')",1)[0]
+          assert 'finally{' in spin_handler and 'busy=false' in spin_handler
+          assert spin_handler.index('busy=false') > spin_handler.index('maxim_complete_mode3_spin'), 'Spin lock released before server transaction completes'
+          assert "$('spinMode').disabled=true" in spin_handler and "$('spinMode').disabled=false" in spin_handler
+          print('Spin double-submit lock and server-transaction regression checks passed.')
           print('Tenant isolation, MODE 3, LIVE token, guarded migration and UI regression checks passed.')
           PY
