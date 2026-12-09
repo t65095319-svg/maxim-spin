@@ -129,3 +129,16 @@ jobs:
           print('Spin double-submit lock and server-transaction regression checks passed.')
           print('Tenant isolation, MODE 3, LIVE token, guarded migration and UI regression checks passed.')
           PY
+
+      - name: Verify production preflight remains read-only
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          sql=Path('production_upgrade_preflight.sql').read_text(encoding='utf-8')
+          assert 'pg_get_functiondef' in sql and 'pg_policies' in sql
+          assert 'has_table_privilege' in sql and 'owner_id' in sql
+          assert not re.search(r'^\\s*(create|alter|drop|insert|update|delete|truncate|grant|revoke)\\s', sql, re.I|re.M), 'Production preflight must remain read-only'
+          assert 'FUNCTION DEFINITION' in sql and 'ROLE REGISTRY' in sql
+          print('Production upgrade preflight is read-only and covers policy, grants, role registry and function definitions.')
+          PY
