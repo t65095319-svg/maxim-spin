@@ -37,7 +37,9 @@ QUYỀN VÀ CÁCH LY DỮ LIỆU
 - Cấu hình cũ trong app_settings toàn cục bị khóa; giao diện mới dùng bảng cài đặt riêng cho từng ADMIN/USER.
 - Bản ghi cũ không có owner_id không được tự động gán cho USER. SUPER ADMIN cần rà soát và quyết định cách xử lý dữ liệu cũ.
 - Không chạy riêng user_approval_setup.sql trước secure_roles_setup.sql.
-- Nếu đã chạy các migration cũ không đúng thứ tự, dừng và kiểm tra policy trước khi tiếp tục.\n- Sau khi các migration tenant và display token đã cài, chạy database_security_audit.sql (chỉ đọc) để đối chiếu policy, grants, owner_id, role registry và RPC.\n- Chỉ khi audit xác nhận đủ 12 policy tenant, owner_id ở cả 3 bảng và RPC maxim_get_display_data(text) là SECURITY DEFINER + anon được EXECUTE, mới chạy live_display_policy_hardening.sql. File này gỡ các policy legacy live_read_* và admins_manage_* đang có thể vượt qua giới hạn tenant; không xóa dữ liệu và không đổi owner_id. Nếu guard báo lỗi, DỪNG và gửi kết quả audit, không cố chạy lại hoặc bỏ guard.
+- Nếu đã chạy các migration cũ không đúng thứ tự, dừng và kiểm tra policy trước khi tiếp tục.
+- Sau khi các migration tenant và display token đã cài, chạy database_security_audit.sql (chỉ đọc) để đối chiếu policy, grants, owner_id, role registry và RPC.
+- Chỉ khi audit xác nhận đủ 12 policy tenant, owner_id ở cả 3 bảng và RPC maxim_get_display_data(text) là SECURITY DEFINER + anon được EXECUTE, mới chạy live_display_policy_hardening.sql. File này gỡ các policy legacy live_read_* và admins_manage_* đang có thể vượt qua giới hạn tenant; không xóa dữ liệu và không đổi owner_id. Nếu guard báo lỗi, DỪNG và gửi kết quả audit, không cố chạy lại hoặc bỏ guard.
 
 CÁC LINK
 - ADMIN: https://t65095319-svg.github.io/maxim-spin/

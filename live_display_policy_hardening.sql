@@ -1,6 +1,6 @@
--- MAXIM SPIN PRO: remove legacy broad admin/live-read policies safely.
+-- MAXIM SPIN PRO: remove non-tenant policies safely.
 -- Run ONLY after database_security_audit.sql and only when the guard checks pass.
--- Current LIVE DISPLAY reads through maxim_get_display_data(token), a SECURITY DEFINER RPC.
+-- LIVE DISPLAY continues to read through maxim_get_display_data(token).
 -- This migration does not delete rows, alter owner_id, or disable RLS.
 begin;
 
@@ -8,8 +8,8 @@ do $$
 declare
   required_policy_count integer;
   display_rpc_is_safe boolean;
+  p record;
 begin
-  -- Fail closed if the tenant-scoped policies from user_approval_setup.sql are absent.
   select count(distinct policyname)
     into required_policy_count
   from pg_policies
@@ -44,7 +44,7 @@ begin
 
   if not display_rpc_is_safe
      or not has_function_privilege('anon','public.maxim_get_display_data(text)','EXECUTE') then
-    raise exception 'MAXIM hardening stopped: LIVE token RPC must be SECURITY DEFINER and executable by anon before legacy read policies are removed.';
+    raise exception 'MAXIM hardening stopped: LIVE token RPC must be SECURITY DEFINER and executable by anon before legacy policies are removed.';
   end if;
 
   if not exists (
@@ -59,15 +59,26 @@ begin
   ) then
     raise exception 'MAXIM hardening stopped: owner_id is missing from one or more tenant tables.';
   end if;
+
+  -- Keep only the exact tenant policy allowlist on these three tables.
+  -- This also catches legacy/permissive policies with unexpected names.
+  for p in
+    select schemaname, tablename, policyname
+    from pg_policies
+    where schemaname='public'
+      and tablename in ('participants','gifts','spins')
+      and policyname not in (
+        'tenant participants select','tenant participants insert',
+        'tenant participants update','tenant participants delete',
+        'tenant gifts select','tenant gifts insert',
+        'tenant gifts update','tenant gifts delete',
+        'tenant spins select','tenant spins insert',
+        'tenant spins update','tenant spins delete'
+      )
+  loop
+    execute format('drop policy %I on %I.%I',p.policyname,p.schemaname,p.tablename);
+  end loop;
 end;
 $$;
-
--- Remove legacy permissive policies that bypass owner-scoped policies.
-drop policy if exists live_read_participants on public.participants;
-drop policy if exists live_read_gifts on public.gifts;
-drop policy if exists live_read_spins on public.spins;
-drop policy if exists admins_manage_participants on public.participants;
-drop policy if exists admins_manage_gifts on public.gifts;
-drop policy if exists admins_manage_spins on public.spins;
 
 commit;
