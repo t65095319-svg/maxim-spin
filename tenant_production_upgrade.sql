@@ -169,6 +169,11 @@ begin
     is_active boolean not null default true,
     created_at timestamptz not null default now()
   );
+  if not exists(select 1 from information_schema.columns where table_schema='private' and table_name='user_roles' and column_name='user_id')
+     or not exists(select 1 from information_schema.columns where table_schema='private' and table_name='user_roles' and column_name='role')
+     or not exists(select 1 from information_schema.columns where table_schema='private' and table_name='user_roles' and column_name='is_active') then
+    raise exception 'MAXIM upgrade stopped: private.user_roles exists with an incompatible schema.';
+  end if;
   alter table private.user_roles enable row level security;
   revoke all on private.user_roles from public, anon, authenticated;
   insert into private.user_roles(user_id,role,is_active)
