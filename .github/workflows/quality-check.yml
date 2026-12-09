@@ -142,3 +142,32 @@ jobs:
           assert 'FUNCTION DEFINITION' in sql and 'ROLE REGISTRY' in sql
           print('Production upgrade preflight is read-only and covers policy, grants, role registry and function definitions.')
           PY
+
+      - name: Verify guarded production tenant migration
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          sql=Path('tenant_production_upgrade.sql').read_text(encoding='utf-8')
+          low=sql.lower()
+          assert low.strip().startswith('-- maxim spin pro')
+          assert re.search(r'^begin;\s*$', low, re.M) and re.search(r'^commit;\s*$', low, re.M)
+          assert '4b46c366-0965-4a48-823e-9060b28bbd2e' in low
+          assert 'auth.users' in low and 'is not present in auth.users' in low
+          assert 'maxim_upgrade_20261209_manifest' in low and '_backup' in low
+          assert 'owner_id set not null' in low and 'owner_id=v_owner' in low
+          assert 'on conflict(owner_id,key) do update' in low
+          assert 'private.user_roles' in low and "values(v_owner,'super_admin',true)" in low
+          assert 'security definer' in low and 'public.maxim_get_display_data' in low
+          assert "public.digest(convert_to(v_token,'utf8'),'sha256')" in low
+          assert "public.digest(convert_to(p_token,'utf8'),'sha256')" in low
+          assert 'grant execute on function public.maxim_get_display_data(text) to anon,authenticated' in low
+          assert 'revoke all on public.participants,public.gifts,public.spins' in low
+          assert 'has_table_privilege' in low and 'anon_select' in low
+          tenant_policies=re.findall(r'create policy "tenant (?:participants|gifts|spins) (?:select|insert|update|delete)"',low)
+          assert len(tenant_policies)==12, f'Expected 12 tenant policies, found {len(tenant_policies)}'
+          assert 'legacy row-count preservation check failed' in low
+          assert 'final owner_id verification failed' in low
+          assert not re.search(r'^\s*(delete\s+from|drop\s+table|truncate\s)',low,re.M), 'Migration must not delete or truncate legacy data'
+          print('Guarded tenant migration static safety checks passed.')
+          PY
