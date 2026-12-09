@@ -86,3 +86,14 @@ KIỂM TRA NÂNG CẤP PRODUCTION KHI AUDIT CŨ CHO THẤY LỆCH MIGRATION
 - Chạy production_upgrade_preflight.sql (chỉ đọc) và gửi toàn bộ CSV kết quả để rà soát migration thực tế. File này hiển thị định nghĩa các hàm quyền và token để phát hiện lệch schema; không sửa database.
 - Không tự chạy lại supabase_setup.sql, secure_roles_setup.sql hoặc user_approval_setup.sql trên production đang có dữ liệu. Không gán owner_id hàng loạt nếu chưa xác định chủ sở hữu dữ liệu cũ.
 - Migration nâng cấp chỉ được soạn sau khi đối chiếu chính xác role registry (public/private), function definitions, policies, grants và số lượng bản ghi legacy. Mọi bước chuyển dữ liệu phải có phương án rollback/backup và kiểm tra số dòng trước-sau.
+
+
+NÂNG CẤP DATABASE PRODUCTION HIỆN CÓ (KHÔNG PHẢI CÀI MỚI)
+- Chỉ dùng tenant_production_upgrade.sql sau khi đã chạy production_upgrade_preflight.sql và xác nhận toàn bộ dữ liệu legacy thuộc đúng một ADMIN.
+- Trước khi chạy phải tạo backup Supabase thủ công. Migration tạo thêm snapshot trong schema private, nhưng snapshot này không thay thế backup cấp project.
+- Migration kiểm tra UUID SUPER ADMIN hiện tại có trong auth.users, kiểm tra schema và owner_id xung đột; nếu guard lỗi thì transaction rollback.
+- Migration giữ nguyên các hàng participants/gifts/spins/app_settings, gán owner_id cho dữ liệu cũ theo ADMIN đã xác nhận, sao chép app_settings sang admin_app_settings và khóa bảng global cũ.
+- Migration tạo private.user_roles và chỉ cấp super_admin cho UUID chủ sở hữu đã xác nhận. public.user_roles cũ được giữ lại làm dữ liệu lịch sử nhưng bị khóa khỏi client.
+- Migration cài user_approvals, tenant RLS, MODE 3 RPC và LIVE Display token RPC. Không chạy lại các file cài mới secure_roles_setup.sql, user_approval_setup.sql hoặc live_display_policy_hardening.sql sau migration này.
+- Sau khi chạy, kiểm tra toàn bộ SELECT kết quả cuối file: row count phải giữ nguyên, null_owner_rows phải bằng 0, active_super_admins phải bằng 1, 12 tenant policies phải có mặt và anon_select phải false.
+- Nếu bất kỳ kết quả nào không đúng hoặc migration báo lỗi, dừng, không chạy lại một phần; gửi toàn bộ lỗi/kết quả để kiểm tra.
