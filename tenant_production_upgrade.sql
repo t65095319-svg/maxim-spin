@@ -624,8 +624,8 @@ begin
   create index if not exists user_approvals_status_created_idx
     on public.user_approvals(status,created_at);
 
-end
-$$;
+end;
+$;
 
 commit;
 
