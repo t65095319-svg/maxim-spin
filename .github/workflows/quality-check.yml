@@ -112,7 +112,7 @@ jobs:
           live_patch=Path('live_display_policy_hardening.sql').read_text(encoding='utf-8').lower()
           assert 'read-only production security audit' in audit
           assert 'has_table_privilege' in audit and 'pg_policies' in audit
-          assert not re.search(r'^\\s*(create|alter|drop|insert|update|delete|truncate)\\s', audit, re.M), 'Audit script must be read-only'
+          assert not re.search(r'^\s*(create|alter|drop|insert|update|delete|truncate)\s', audit, re.M), 'Audit script must be read-only'
           assert 'required_policy_count <> 12' in live_patch
           assert 'maxim_get_display_data(text)' in live_patch and 'prosecdef' in live_patch
           assert 'policyname not in (' in live_patch and 'for p in' in live_patch
