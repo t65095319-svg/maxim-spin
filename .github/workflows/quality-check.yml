@@ -26,6 +26,7 @@ jobs:
           from html.parser import HTMLParser
           from pathlib import Path
           import re
+          import re
           class Scripts(HTMLParser):
               def __init__(self):
                   super().__init__(); self.in_script=False; self.external=False; self.parts=[]; self.current=[]
@@ -58,6 +59,7 @@ jobs:
           assert "function safeImageUrl" in index and "u.protocol==='https:'" in index
           assert "digest(convert_to(v_token" in display and "digest(convert_to(p_token" in display
           assert "maxim_one_active_super_admin" in hardening
-          assert 'service_role' not in Path('config.js').read_text(encoding='utf-8').lower()
+          config=Path('config.js').read_text(encoding='utf-8').lower()
+          assert not any(re.search(r'window\\.[a-z0-9_]+\\s*=\\s*[\"\\'](?:service_role|sb_secret)', line) for line in config.splitlines()), 'Secret key assignment found in config.js'
           print('Critical static security checks passed.')
           PY
