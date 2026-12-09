@@ -608,6 +608,8 @@ begin
        (select row_count from private.maxim_upgrade_20261209_manifest where table_name='spins')
      or (select count(*) from public.app_settings) <>
        (select row_count from private.maxim_upgrade_20261209_manifest where table_name='app_settings')
+     or (select count(*) from public.user_roles) <>
+       (select row_count from private.maxim_upgrade_20261209_manifest where table_name='user_roles')
      or (select count(*) from public.admin_app_settings where owner_id=v_owner) <
        (select row_count from private.maxim_upgrade_20261209_manifest where table_name='app_settings') then
     raise exception 'MAXIM upgrade stopped: legacy row-count preservation check failed.';
