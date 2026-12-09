@@ -117,10 +117,10 @@ jobs:
           assert 'maxim_get_display_data(text)' in live_patch and 'prosecdef' in live_patch
           assert 'policyname not in (' in live_patch and 'for p in' in live_patch
           for table in ('participants','gifts','spins'):
-              assert f\"tablename in ('participants','gifts','spins')\" in live_patch
+              assert "tablename in ('participants','gifts','spins')" in live_patch
           assert 'tenant participants select' in live_patch and 'tenant gifts select' in live_patch and 'tenant spins select' in live_patch
           assert 'drop table' not in live_patch and 'delete from' not in live_patch
           guide=Path('HUONG_DAN.txt').read_text(encoding='utf-8')
-          assert r'\\n-' not in guide, 'Guide contains literal escaped newline sequences'
+          assert r'\n-' not in guide, 'Guide contains literal escaped newline sequences'
           print('Tenant isolation, MODE 3, LIVE token, guarded migration and UI regression checks passed.')
           PY
