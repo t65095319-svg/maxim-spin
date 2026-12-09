@@ -72,6 +72,7 @@ jobs:
           index=Path('index.html').read_text(encoding='utf-8')
           pro=Path('pro.html').read_text(encoding='utf-8')
           roles=Path('secure_roles_setup.sql').read_text(encoding='utf-8').lower()
+          base=Path('supabase_setup.sql').read_text(encoding='utf-8').lower()
           tenants=Path('user_approval_setup.sql').read_text(encoding='utf-8').lower()
           display=Path('display_share_setup.sql').read_text(encoding='utf-8').lower()
           hardening=Path('hardening_patch.sql').read_text(encoding='utf-8').lower()
@@ -82,7 +83,7 @@ jobs:
           assert 'drop policy if exists' in tenants and 'where schemaname=\'public\'' in tenants
           assert 'user_id=auth.uid() or private.is_super_admin()' in tenants
           for table in ('participants','gifts','spins'):
-              assert f'alter table public.{table} enable row level security' in roles
+              assert f'alter table public.{table} enable row level security' in base
               assert f'owner_id=auth.uid()' in tenants, f'Missing owner scope for {table}'
               for operation in ('select','insert','update','delete'):
                   assert re.search(r'create policy[^;]+ on public\.'+table+r' for '+operation+r'\b', tenants), f'Missing {operation} policy for {table}'
