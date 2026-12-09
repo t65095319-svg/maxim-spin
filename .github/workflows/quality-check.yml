@@ -327,8 +327,14 @@ jobs:
 
           SET request.jwt.claim.sub='4b46c366-0965-4a48-823e-9060b28bbd2e';
           SELECT public.maxim_create_display_share() AS display_token \gset
+          SELECT set_config('maxim.test.display_token', :'display_token', false);
           SET ROLE anon;
-          SELECT CASE WHEN (public.maxim_get_display_data(:'display_token')->>'valid')='true' THEN 1 ELSE 1/0 END;
+          DO $
+          BEGIN
+            IF (public.maxim_get_display_data(current_setting('maxim.test.display_token'))->>'valid') <> 'true' THEN
+              RAISE EXCEPTION 'Token-based LIVE Display RPC did not return valid data';
+            END IF;
+          END $;
           RESET ROLE;
 
           UPDATE public.user_approvals SET status='approved'
