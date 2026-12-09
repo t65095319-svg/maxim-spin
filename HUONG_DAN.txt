@@ -79,3 +79,10 @@ CHỨC NĂNG CHƯA ĐƯỢC XÁC NHẬN
 - MODE 3 chưa được xác nhận vận hành thực tế; không dùng dữ liệu thật để thử trước khi hoàn tất kiểm thử và migration.
 - Mystic Blossom hiện mới là giao diện màu/hiệu ứng; chưa xác nhận có video nền MP4 được host.
 - TikTok LIVE chưa tự động nhận sự kiện quà tặng nếu chưa có bộ nhận sự kiện riêng.
+
+
+KIỂM TRA NÂNG CẤP PRODUCTION KHI AUDIT CŨ CHO THẤY LỆCH MIGRATION
+- Nếu database_security_audit.sql cho thấy thiếu owner_id, không có private.user_roles, hoặc policy/grant khác với cấu hình tenant, KHÔNG chạy live_display_policy_hardening.sql.
+- Chạy production_upgrade_preflight.sql (chỉ đọc) và gửi toàn bộ CSV kết quả để rà soát migration thực tế. File này hiển thị định nghĩa các hàm quyền và token để phát hiện lệch schema; không sửa database.
+- Không tự chạy lại supabase_setup.sql, secure_roles_setup.sql hoặc user_approval_setup.sql trên production đang có dữ liệu. Không gán owner_id hàng loạt nếu chưa xác định chủ sở hữu dữ liệu cũ.
+- Migration nâng cấp chỉ được soạn sau khi đối chiếu chính xác role registry (public/private), function definitions, policies, grants và số lượng bản ghi legacy. Mọi bước chuyển dữ liệu phải có phương án rollback/backup và kiểm tra số dòng trước-sau.
