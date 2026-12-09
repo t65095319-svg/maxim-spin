@@ -82,7 +82,7 @@ jobs:
           assert 'drop policy if exists' in tenants and 'where schemaname=\'public\'' in tenants
           assert 'user_id=auth.uid() or private.is_super_admin()' in tenants
           for table in ('participants','gifts','spins'):
-              assert f'alter table public.{table} enable row level security' in tenants
+              assert f'alter table public.{table} enable row level security' in roles
               assert f'owner_id=auth.uid()' in tenants, f'Missing owner scope for {table}'
               for operation in ('select','insert','update','delete'):
                   assert re.search(r'create policy[^;]+ on public\.'+table+r' for '+operation+r'\b', tenants), f'Missing {operation} policy for {table}'
