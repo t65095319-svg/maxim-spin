@@ -68,7 +68,7 @@ begin
   select jsonb_build_object(
     'valid',true,
     'participants',coalesce((select jsonb_agg(jsonb_build_object(
-      'id',p.id,'name',p.name,'tiktok_id',p.tiktok_id,'avatar_url',p.avatar_url,'coin_balance',p.coin_balance
+      'id',p.id,'name',p.name,'avatar_url',p.avatar_url,'coin_balance',p.coin_balance
     ) order by p.created_at asc) from public.participants p where p.owner_id=v_owner),'[]'::jsonb),
     'spins',coalesce((
       select jsonb_agg(jsonb_build_object(
