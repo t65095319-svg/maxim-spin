@@ -70,9 +70,18 @@ begin
     'participants',coalesce((select jsonb_agg(jsonb_build_object(
       'id',p.id,'name',p.name,'tiktok_id',p.tiktok_id,'avatar_url',p.avatar_url,'coin_balance',p.coin_balance
     ) order by p.created_at asc) from public.participants p where p.owner_id=v_owner),'[]'::jsonb),
-    'spins',coalesce((select jsonb_agg(jsonb_build_object(
-      'winner_name',s.winner_name,'is_prank',s.is_prank,'created_at',s.created_at
-    ) order by s.created_at desc) from public.spins s where s.owner_id=v_owner limit 100),'[]'::jsonb),
+    'spins',coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'winner_name',recent.winner_name,'is_prank',recent.is_prank,'created_at',recent.created_at
+      ) order by recent.created_at desc)
+      from (
+        select s.winner_name,s.is_prank,s.created_at
+        from public.spins s
+        where s.owner_id=v_owner
+        order by s.created_at desc
+        limit 100
+      ) recent
+    ),'[]'::jsonb),
     'theme',coalesce((select a.value from public.admin_app_settings a where a.owner_id=v_owner and a.key='wheel_theme' limit 1),'{}'::jsonb),
     'spin_mode',coalesce((select a.value->>'mode' from public.admin_app_settings a where a.owner_id=v_owner and a.key='spin_mode' limit 1),'mode1')
   ) into v_result;
