@@ -199,8 +199,8 @@ begin
       regexp_replace(
         coalesce(nullif(lower(u.raw_user_meta_data->>'username'),''),nullif(split_part(coalesce(u.email,''),'@',1),''),'user'),
         '[^a-z0-9_]','_','g'
-      ),17
-    ) || '_' || substr(u.id::text,1,6),
+      ),13
+    ) || '_' || substr(u.id::text,1,10),
     'pending'
   from auth.users u
   where u.id <> v_owner
