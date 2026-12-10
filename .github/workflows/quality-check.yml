@@ -60,6 +60,9 @@ jobs:
           assert "digest(convert_to(v_token" in display and "digest(convert_to(p_token" in display
           assert "maxim_one_active_super_admin" in hardening
           assert "function scheduleDisplayRefresh" in index, 'LIVE display scheduler is missing'
+          assert 'async function withButtonLock(button,action)' in index, 'Auth action duplicate-submit guard is missing'
+          for button_id in ('userSignUp','userSignIn','signIn'):
+              assert f"withButtonLock($('{button_id}')" in index, f'{button_id} must prevent duplicate auth submissions'
           assert 'let adminLoadPromise=null,adminLoadQueued=false,realtimeRefreshTimer=null' in index, 'Admin load coalescing state is missing'
           assert 'function scheduleRealtimeRefresh()' in index and '},250);' in index, 'Realtime updates must be debounced'
           assert 'if(adminLoadPromise){adminLoadQueued=true;return adminLoadPromise}' in index, 'Concurrent admin loads must be coalesced'
