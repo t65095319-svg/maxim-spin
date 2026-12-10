@@ -406,7 +406,8 @@ function withTimeout(promise,ms,label){return new Promise((resolve,reject)=>{con
 let userAuthFieldsTouched=false;const clearBrowserAutofill=()=>{if(userAuthFieldsTouched||!isUser)return;for(const fieldId of ['userEmail','userUsername']){const field=$(fieldId);if(field)field.value=''}};for(const fieldId of ['userEmail','userUsername']){const field=$(fieldId);if(field){const enableTyping=()=>{userAuthFieldsTouched=true;field.removeAttribute('readonly')};field.addEventListener('focus',enableTyping,{once:true});field.addEventListener('pointerdown',enableTyping,{once:true});field.addEventListener('input',()=>{userAuthFieldsTouched=true})}}clearBrowserAutofill();window.addEventListener('pageshow',clearBrowserAutofill);setTimeout(clearBrowserAutofill,300);setTimeout(clearBrowserAutofill,1200);setTimeout(clearBrowserAutofill,2500);
 function loadSupabaseSdk(){if(window.supabase?.createClient)return Promise.resolve();const urls=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://unpkg.com/@supabase/supabase-js@2'];return new Promise((resolve,reject)=>{let index=0;const tryNext=()=>{if(window.supabase?.createClient)return resolve();if(index>=urls.length)return reject(new Error('Không tải được thư viện Supabase từ hai CDN. Kiểm tra kết nối mạng hoặc bộ chặn quảng cáo.'));const script=document.createElement('script');script.src=urls[index++];script.async=true;const timer=setTimeout(()=>{script.remove();tryNext()},10000);script.onload=()=>{clearTimeout(timer);window.supabase?.createClient?resolve():tryNext()};script.onerror=()=>{clearTimeout(timer);script.remove();tryNext()};document.head.appendChild(script)};tryNext()})}
 async function init(url,key){try{msg('Đang tải thư viện kết nối...');await loadSupabaseSdk();msg('Đang kết nối máy chủ...');sb=window.supabase.createClient(url,key);if(isDisplay){renderThemes();await withTimeout(refreshDisplay(),12000,'Máy chủ phản hồi chậm.');scheduleDisplayRefresh(5000);return}if(isUser){$('setup').classList.add('hidden');try{const {data:{session}}=await withTimeout(sb.auth.getSession(),10000,'Kiểm tra phiên đăng nhập quá lâu.');if(session)await withTimeout(showApprovalState(),12000,'Tải trạng thái tài khoản quá lâu.')}catch(e){$('userAuthMessage').textContent=e.message+' Hãy thử tải lại trang.'}msg('MAXIM SPIN • USER');return}$('setup').classList.add('hidden');let session=null;try{const result=await withTimeout(sb.auth.getSession(),10000,'Supabase chưa phản hồi khi kiểm tra đăng nhập.');session=result.data?.session||null}catch(e){$('login').classList.remove('hidden');msg('Kết nối chậm — hãy đăng nhập hoặc tải lại');console.warn('MAXIM SPIN init:',e);return}if(session){try{await withTimeout(enterAdmin(),18000,'Tải quyền hoặc dữ liệu ADMIN quá lâu. Hãy tải lại trang.')}catch(e){$('login').classList.remove('hidden');msg('Không tải được ADMIN');console.error(e);alert(e.message)}}else{$('login').classList.remove('hidden');msg('Đăng nhập ADMIN')}}catch(e){msg('Lỗi kết nối');console.error(e);alert('Không kết nối được: '+e.message)}}
-$('userSignUp')?.addEventListener('click',async()=>{
+async function withButtonLock(button,action){if(!button||button.disabled)return;button.disabled=true;button.setAttribute('aria-busy','true');try{return await action()}finally{button.disabled=false;button.removeAttribute('aria-busy')}}
+$('userSignUp')?.addEventListener('click',()=>withButtonLock($('userSignUp'),async()=>{
  const email=$('userEmail').value.trim(),username=$('userUsername').value.trim(),password=$('userPassword').value;
  if(!email||!/^\S+@\S+\.\S+$/.test(email))return alert('Nhập email hợp lệ để đăng ký.');
  if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))return alert('Tên tài khoản cần 3–24 ký tự, chỉ gồm chữ, số và dấu gạch dưới.');
@@ -415,14 +416,14 @@ $('userSignUp')?.addEventListener('click',async()=>{
  if(error)return alert(error.message);
  $('userAuthMessage').textContent='Đã gửi yêu cầu đăng ký. Tài khoản cần SUPER ADMIN duyệt mới sử dụng được.';
  $('userCheckApproval').classList.remove('hidden');
-});
-$('userSignIn')?.addEventListener('click',async()=>{
+}));
+$('userSignIn')?.addEventListener('click',()=>withButtonLock($('userSignIn'),async()=>{
  const email=$('userEmail').value.trim(),password=$('userPassword').value;
  if(!email||!password)return alert('Nhập email và mật khẩu.');
  const {error}=await sb.auth.signInWithPassword({email:email.toLowerCase(),password});
  if(error)return alert('Không đăng nhập được: '+error.message);
  await showApprovalState();
-});
+}));
 $('userCheckApproval')?.addEventListener('click',showApprovalState);
 $('userSignOut')?.addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
 $('pendingUsers')?.addEventListener('click',async e=>{
@@ -437,7 +438,7 @@ $('pendingUsers')?.addEventListener('click',async e=>{
 
 $('connect')?.addEventListener('click',()=>{const url=$('url').value.trim(),key=$('key').value.trim();if(!url||!key)return alert('Nhập Project URL và public key');safeSet('ms_url',url);safeSet('ms_key',key);init(url,key)});
 $('toggleAdminPassword')?.addEventListener('click',()=>{const input=$('password'),btn=$('toggleAdminPassword');const show=input.type==='password';input.type=show?'text':'password';btn.textContent=show?'ẨN':'HIỆN';btn.setAttribute('aria-pressed',String(show));btn.setAttribute('aria-label',show?'Ẩn mật khẩu':'Hiện mật khẩu')});
-$('signIn')?.addEventListener('click',async()=>{const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)return alert(error.message);try{await enterAdmin()}catch(e){await sb.auth.signOut();alert(e.message);msg('Không đủ quyền ADMIN')}});
+$('signIn')?.addEventListener('click',()=>withButtonLock($('signIn'),async()=>{const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)return alert(error.message);try{await enterAdmin()}catch(e){await sb.auth.signOut();alert(e.message);msg('Không đủ quyền ADMIN')}}));
 $('signOut')?.addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
 $('addPerson')?.addEventListener('click',async()=>{const name=$('pName').value.trim(),tiktok_id=$('pId').value.trim();if(!name)return alert('Nhập tên người chơi');if(tiktok_id&&people.some(p=>(p.tiktok_id||'').toLowerCase()===tiktok_id.toLowerCase()))return alert('TikTok ID này đã có trong danh sách.');const {error}=await sb.from('participants').insert({name,tiktok_id,avatar_url:$('pAvatar').value.trim()||null,coin_balance:0});if(error)return alert(error.message);$('pName').value=$('pId').value=$('pAvatar').value='';await load()});
 $('people')?.addEventListener('click',async e=>{const del=e.target.dataset.del;if(del&&confirm('Xóa người chơi này khỏi danh sách?')){const {error}=await sb.from('participants').delete().eq('id',del);if(error)alert(error.message);await load()}});
