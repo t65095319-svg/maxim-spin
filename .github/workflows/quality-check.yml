@@ -66,6 +66,7 @@ jobs:
           assert 'while(adminLoadQueued)' in index, 'Queued changes must trigger a final fresh load'
           assert "document.addEventListener('visibilitychange'" in index, 'LIVE display must pause/resume with tab visibility'
           assert 'scheduleDisplayRefresh(healthy?5000:10000)' in index, 'LIVE display adaptive retry is missing'
+          assert "10000,'Máy chủ LIVE phản hồi quá lâu.'" in index, 'LIVE display RPC must have a bounded wait'
           assert 'window.setInterval(()=>refreshDisplay()' not in index, 'Unbounded LIVE polling interval must not return'
           config=Path('config.js').read_text(encoding='utf-8').lower()
           secret_assignment = r"""window\.[a-z0-9_]+\s*=\s*[\"'](?:service_role|sb_secret)"""
