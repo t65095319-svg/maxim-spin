@@ -160,8 +160,28 @@ body.ui-mystic.ui-animation .wheel-shell:before{animation:maximRing 24s linear i
 body.ui-mystic.ui-animation .hub{animation:maximHub 4s ease-in-out infinite}
 
 @media(prefers-reduced-motion:reduce){body.ui-animation,body.ui-animation *{animation:none!important;transition:none!important}}
+
+/* RAVEN STORM animated background — lightweight, decorative and non-interactive */
+#ravenBackground{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .35s ease;background:#080a0e center center/cover no-repeat}
+body.ui-raven #ravenBackground{opacity:.42;background-image:url('./assets/raven-storm.svg')}
+body>header,body>main{position:relative;z-index:1}
+body.ui-raven{background:#080a0e!important}
+body.ui-raven header{background:#090c12e8;border-bottom-color:#59616b}
+body.ui-raven .panel{background:linear-gradient(145deg,#141922ed,#0b0f17ed);border-color:#414a56;box-shadow:0 15px 45px #0009,0 0 18px #aab8c21a;backdrop-filter:blur(9px)}
+body.ui-raven h1,body.ui-raven h2,body.ui-raven h3{color:#f1f3f6;text-shadow:0 2px 12px #bfc9d455}
+body.ui-raven .logo b,body.ui-raven .stat strong,body.ui-raven .winner{color:#d5dde6;text-shadow:0 0 14px #d5dde655}
+body.ui-raven .item,body.ui-raven .stat,body.ui-raven .theme{background:#111720eF;border-color:#3b4653;color:#f1f3f6}
+body.ui-raven .theme.active{border-color:#d5dde6;box-shadow:0 0 0 2px #d5dde633,0 0 18px #d5dde622}
+body.ui-raven .wheel-shell:before{border-color:#9da8b5;box-shadow:0 0 0 5px #252c36,0 0 30px #c7d0da55,inset 0 0 20px #000}
+body.ui-raven .hub{background:radial-gradient(circle at 35% 25%,#f3f5f7,#9da8b5 72%);border-color:#3d4652;color:#151a22;box-shadow:0 0 0 4px #77818d,0 0 25px #d5dde655}
+body.ui-raven button:not(.secondary):not(.danger){background:linear-gradient(120deg,#e1e6eb,#9da8b5);color:#111720;box-shadow:0 4px 15px #c7d0da33}
+body.ui-raven button.secondary{background:#202936;color:#e8edf2;border-color:#566170}
+body.ui-raven .pointer{border-top-color:#e1e6eb}
+@media(prefers-reduced-motion:reduce){body.ui-raven #ravenBackground{transition:none}}
+
 </style></head>
 <body>
+<div id="ravenBackground" aria-hidden="true"></div>
 <header><div><div class="logo">MAXIM <b>SPIN</b></div><div class="tag">PRO • LIVE CONTROL SYSTEM</div></div><div class="row" style="justify-content:flex-end"><button id="uiModeToggle" class="secondary" type="button">✨ ANIMATION MODE</button><div id="status" class="muted">Đang khởi tạo...</div></div><a href="./pro.html" style="margin-left:12px;color:#b9eaff;text-decoration:none;border:1px solid #39516e;padding:8px 11px;border-radius:10px;font-size:12px">🚀 MAXIM PRO</a></header>
 <main id="adminView">
 <section id="setup" class="panel stack hidden"><h1>MAXIM SPIN PRO</h1><p>Kết nối Supabase để đồng bộ trang quản trị và màn hình livestream.</p><label class="muted">Supabase Project URL</label><input id="url" placeholder="https://xxxx.supabase.co"><label class="muted">Supabase publishable / anon public key</label><input id="key" placeholder="sb_publishable_..."><div class="row"><button id="connect">KẾT NỐI</button><span class="muted">Không dùng service_role / secret key.</span></div></section>
@@ -258,6 +278,7 @@ const themes=[
 {id:'halloween',name:'Halloween',group:'Theo mùa',colors:['#7c3aed','#ea580c','#f97316','#312e81'],bg:'#100817',accent:'#c084fc'},
 {id:'spring',name:'Spring',group:'Theo mùa',colors:['#86efac','#f9a8d4','#fde68a','#a5b4fc'],bg:'#10170e',accent:'#86efac'},
 {id:'mono',name:'Minimal Mono',group:'Tối giản',colors:['#e5e7eb','#9ca3af','#6b7280','#374151'],bg:'#090b0f',accent:'#e5e7eb'}
+{id:'raven-storm',name:'Raven Storm • Quạ Đen',group:'Đặc biệt',colors:['#111318','#30343b','#626a73','#d9dde2'],bg:'#080a0e',accent:'#c7d0da'},
 ];
 let sb=null,people=[],gifts=[],spins=[],angle=0,busy=false,currentTheme='cyber',role='admin',channels=[],spinMode='mode1';
 let displayRefreshTimer=null,displayRefreshInFlight=false;
@@ -284,7 +305,7 @@ function saveTikTokAccounts(){safeSet('maxim_tiktok_accounts',JSON.stringify(ttA
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function safeImageUrl(value){const fallback='https://placehold.co/80x80/18263b/ffffff?text=M';try{const u=new URL(String(value||fallback),location.origin);return u.protocol==='https:'?safe(u.href):fallback}catch{return fallback}}
 function theme(){return themes.find(t=>t.id===currentTheme)||themes[0]}
-function applyTheme(id){currentTheme=themes.some(t=>t.id===id)?id:'cyber';const t=theme();document.documentElement.style.setProperty('--bg',t.bg);document.documentElement.style.setProperty('--a',t.accent);document.documentElement.style.setProperty('--glow',t.accent+'66');document.body.classList.toggle('ui-mystic',currentTheme==='mystic-blossom');document.body.style.background=currentTheme==='mystic-blossom'?'':('radial-gradient(circle at 50% -20%,'+t.colors[0]+'33 0,'+t.bg+' 55%)');renderWheel();if($('themeGrid'))$('themeGrid').querySelectorAll('.theme').forEach(el=>el.classList.toggle('active',el.dataset.id===currentTheme))}
+function applyTheme(id){currentTheme=themes.some(t=>t.id===id)?id:'cyber';const t=theme();document.documentElement.style.setProperty('--bg',t.bg);document.documentElement.style.setProperty('--a',t.accent);document.documentElement.style.setProperty('--glow',t.accent+'66');document.body.classList.toggle('ui-mystic',currentTheme==='mystic-blossom');document.body.classList.toggle('ui-raven',currentTheme==='raven-storm');document.body.style.background=(currentTheme==='mystic-blossom'||currentTheme==='raven-storm')?'':('radial-gradient(circle at 50% -20%,'+t.colors[0]+'33 0,'+t.bg+' 55%)');renderWheel();if($('themeGrid'))$('themeGrid').querySelectorAll('.theme').forEach(el=>el.classList.toggle('active',el.dataset.id===currentTheme))}
 function wheelEntries(){return people.flatMap(p=>Array.from({length:spinMode==='mode3'?Math.floor(Math.max(0,Number(p.coin_balance)||0)/10):1},()=>p))}
 function draw(canvasId,rotation=0){const c=$(canvasId);if(!c)return;const ctx=c.getContext('2d'),w=c.width,center=w/2,r=w*.47,cols=theme().colors,entries=wheelEntries();ctx.clearRect(0,0,w,w);const n=Math.max(entries.length,1),step=Math.PI*2/n;for(let i=0;i<n;i++){const a=rotation+i*step-Math.PI/2;ctx.beginPath();ctx.moveTo(center,center);ctx.arc(center,center,r,a,a+step);ctx.closePath();ctx.fillStyle=cols[i%cols.length];ctx.fill();ctx.strokeStyle='#081323';ctx.lineWidth=5;ctx.stroke();if(entries.length){ctx.save();ctx.translate(center,center);ctx.rotate(a+step/2);ctx.textAlign='right';ctx.fillStyle='#fff';ctx.font='bold 29px system-ui';ctx.shadowColor='#000';ctx.shadowBlur=5;let name=entries[i].name||'Người chơi';if(name.length>17)name=name.slice(0,16)+'…';ctx.fillText(name,r-28,10);ctx.restore()}}if(!entries.length){ctx.fillStyle='#fff';ctx.font='bold 38px system-ui';ctx.textAlign='center';ctx.fillText('THÊM NGƯỜI CHƠI',center,center)}}
 function renderWheel(){draw(isDisplay?'displayWheel':'wheel',angle)}

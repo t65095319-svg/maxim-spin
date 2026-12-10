@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <radialGradient id="sky" cx="67%" cy="78%" r="78%"><stop offset="0" stop-color="#f0f1f2"/><stop offset=".25" stop-color="#9da2a8"/><stop offset=".7" stop-color="#41464d"/><stop offset="1" stop-color="#090b0f"/></radialGradient>
+ <filter id="smoke"><feTurbulence type="fractalNoise" baseFrequency=".012 .028" numOctaves="3" seed="8"/><feColorMatrix values=".7 0 0 0 .2 .7 0 0 0 .2 .7 0 0 0 .2 0 0 0 .25 0"/><feGaussianBlur stdDeviation="15"/></filter>
+ <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#e5e7eb" stop-opacity="0"/><stop offset="1" stop-color="#f4f5f6" stop-opacity=".6"/></linearGradient>
+</defs>
+<rect width="960" height="540" fill="url(#sky)"/>
+<rect width="960" height="540" filter="url(#smoke)" opacity=".36"/>
+<path d="M0 350 Q140 230 280 340 T570 330 T960 300 V540 H0Z" fill="url(#mist)" opacity=".48"/>
+<g fill="#050608">
+ <g transform="translate(390 280) scale(1.22)">
+  <path d="M-150 12 Q-65 -4 -10 -34 Q18 -51 54 -33 Q93 -13 155 -5 Q102 10 58 4 Q28 24 2 30 Q-43 23 -75 46 Q-111 49 -150 12Z"/>
+  <path d="M-4 -24 Q-52 -82 -108 -120 Q-72 -111 -35 -89 Q-66 -141 -109 -170 Q-49 -153 -8 -105 Q-28 -160 -10 -196 Q15 -151 17 -99 Q47 -146 79 -157 Q56 -108 28 -72 Q65 -104 112 -103 Q78 -62 34 -45 L16 -15Z" class="leftWing"/>
+  <path d="M10 -24 Q62 -83 112 -116 Q89 -72 59 -48 Q115 -76 166 -68 Q122 -33 52 -18 L18 -8Z" class="rightWing"/>
+  <path d="M-10 -34 Q-28 -57 -36 -82 Q-9 -69 6 -48 Q20 -60 35 -74 Q31 -47 15 -27Z"/>
+  <path d="M-20 24 Q-34 59 -58 76 L-26 69 L-5 37 M18 25 Q33 59 59 70 L37 43 L29 20" fill="none" stroke="#050608" stroke-width="13" stroke-linecap="round"/>
+ </g>
+ <g transform="translate(735 190) scale(.66)">
+  <path d="M-150 12 Q-65 -4 -10 -34 Q18 -51 54 -33 Q93 -13 155 -5 Q102 10 58 4 Q28 24 2 30 Q-43 23 -75 46 Q-111 49 -150 12Z"/>
+  <path d="M-4 -24 Q-52 -82 -108 -120 Q-72 -111 -35 -89 Q-66 -141 -109 -170 Q-49 -153 -8 -105 Q-28 -160 -10 -196 Q15 -151 17 -99 Q47 -146 79 -157 Q56 -108 28 -72 Q65 -104 112 -103 Q78 -62 34 -45 L16 -15Z" class="leftWing"/>
+  <path d="M10 -24 Q62 -83 112 -116 Q89 -72 59 -48 Q115 -76 166 -68 Q122 -33 52 -18 L18 -8Z" class="rightWing"/>
+ </g>
+ <g transform="translate(210 145) scale(.42)">
+  <path d="M-150 12 Q-65 -4 -10 -34 Q18 -51 54 -33 Q93 -13 155 -5 Q102 10 58 4 Q28 24 2 30 Q-43 23 -75 46 Q-111 49 -150 12Z"/>
+  <path d="M-4 -24 Q-52 -82 -108 -120 Q-72 -111 -35 -89 Q-66 -141 -109 -170 Q-49 -153 -8 -105 Q-28 -160 -10 -196 Q15 -151 17 -99 Q47 -146 79 -157 Q56 -108 28 -72 Q65 -104 112 -103 Q78 -62 34 -45 L16 -15Z" class="leftWing"/>
+  <path d="M10 -24 Q62 -83 112 -116 Q89 -72 59 -48 Q115 -76 166 -68 Q122 -33 52 -18 L18 -8Z" class="rightWing"/>
+ </g>
+</g>
+<g fill="#050608" opacity=".9">
+ <path class="feather f1" d="M0 0 Q18 18 8 48 Q-2 35 0 0Z"/>
+ <path class="feather f2" d="M0 0 Q18 18 8 48 Q-2 35 0 0Z" transform="translate(170 90) rotate(48)"/>
+ <path class="feather f3" d="M0 0 Q18 18 8 48 Q-2 35 0 0Z" transform="translate(570 100) rotate(-35)"/>
+ <path class="feather f4" d="M0 0 Q18 18 8 48 Q-2 35 0 0Z" transform="translate(820 310) rotate(32)"/>
+ <path class="feather f5" d="M0 0 Q18 18 8 48 Q-2 35 0 0Z" transform="translate(440 390) rotate(-20)"/>
+</g>
+<style>
+.leftWing,.rightWing{transform-box:fill-box;transform-origin:20% 90%;animation:flap 1.45s ease-in-out infinite alternate}
+.rightWing{animation-delay:-.72s}
+.feather{animation:drift 8s linear infinite;transform-box:fill-box;transform-origin:center}
+.f2{animation-delay:-2s;animation-duration:10s}.f3{animation-delay:-4s;animation-duration:9s}.f4{animation-delay:-1s;animation-duration:11s}.f5{animation-delay:-6s;animation-duration:12s}
+@keyframes flap{from{transform:rotate(-17deg)}to{transform:rotate(18deg)}}
+@keyframes drift{0%{translate:0 -25px;rotate:0deg;opacity:0}15%{opacity:.9}100%{translate:45px 230px;rotate:210deg;opacity:0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
+</style>
+</svg>
