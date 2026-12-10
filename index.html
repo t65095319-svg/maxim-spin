@@ -203,7 +203,7 @@ body.ui-mystic.ui-animation .hub{animation:maximHub 4s ease-in-out infinite}
 <main id="userView" class="hidden">
 <section id="userAuth" class="panel stack" style="max-width:480px;margin:28px auto">
 <h1>MAXIM SPIN</h1><p>Đăng ký tài khoản riêng. Tài khoản mới cần SUPER ADMIN phê duyệt trước khi sử dụng.</p>
-<div id="userLoginFields" class="stack"><input id="userUsername" autocomplete="username" placeholder="Tên tài khoản"><input id="userPassword" type="password" autocomplete="current-password" placeholder="Mật khẩu (tối thiểu 8 ký tự)"></div>
+<div id="userLoginFields" class="stack"><input id="userEmail" type="email" autocomplete="email" placeholder="Email hợp lệ để đăng nhập / đăng ký"><input id="userUsername" autocomplete="username" placeholder="Tên tài khoản (chỉ dùng khi đăng ký)"><input id="userPassword" type="password" autocomplete="current-password" placeholder="Mật khẩu (tối thiểu 8 ký tự)"></div>
 <div class="row"><button id="userSignIn">ĐĂNG NHẬP</button><button id="userSignUp" class="secondary">ĐĂNG KÝ</button></div>
 <div id="userAuthMessage" class="muted">Chưa có tài khoản? Chọn ĐĂNG KÝ.</div>
 <button id="userCheckApproval" class="secondary hidden">KIỂM TRA TRẠNG THÁI DUYỆT</button>
@@ -331,8 +331,7 @@ function scheduleRealtimeRefresh(){
 async function checkRole(){const [a,s]=await Promise.all([sb.rpc('is_admin'),sb.rpc('is_super_admin')]);if(a.error||s.error)throw new Error('Chưa kiểm tra được quyền ADMIN. Hãy cập nhật SQL phân quyền trước khi sử dụng.');if(a.data!==true&&s.data!==true)throw new Error('Tài khoản này chưa được cấp quyền ADMIN.');role=s.data===true?'SUPER ADMIN':'ADMIN';$('roleLabel').textContent='MAXIM SPIN • '+role;if($('ownerSettings'))$('ownerSettings').classList.toggle('hidden',role!=='SUPER ADMIN');return true}
 
 
-// User accounts use Supabase Auth with a username alias; passwords are handled only by Supabase Auth.
-function usernameEmail(name){return name.trim().toLowerCase()+'@users.maximspin.local'}
+// User accounts use a real email for Supabase Auth; username is stored as profile metadata.
 async function showApprovalState(){
  const {data,error}=await sb.from('user_approvals').select('status,rejection_reason').maybeSingle();
  if(error){$('userAuthMessage').textContent='Chưa cài migration tài khoản người dùng: '+error.message;return}
@@ -387,18 +386,19 @@ function withTimeout(promise,ms,label){return new Promise((resolve,reject)=>{con
 function loadSupabaseSdk(){if(window.supabase?.createClient)return Promise.resolve();const urls=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://unpkg.com/@supabase/supabase-js@2'];return new Promise((resolve,reject)=>{let index=0;const tryNext=()=>{if(window.supabase?.createClient)return resolve();if(index>=urls.length)return reject(new Error('Không tải được thư viện Supabase từ hai CDN. Kiểm tra kết nối mạng hoặc bộ chặn quảng cáo.'));const script=document.createElement('script');script.src=urls[index++];script.async=true;const timer=setTimeout(()=>{script.remove();tryNext()},10000);script.onload=()=>{clearTimeout(timer);window.supabase?.createClient?resolve():tryNext()};script.onerror=()=>{clearTimeout(timer);script.remove();tryNext()};document.head.appendChild(script)};tryNext()})}
 async function init(url,key){try{msg('Đang tải thư viện kết nối...');await loadSupabaseSdk();msg('Đang kết nối máy chủ...');sb=window.supabase.createClient(url,key);if(isDisplay){renderThemes();await withTimeout(refreshDisplay(),12000,'Máy chủ phản hồi chậm.');scheduleDisplayRefresh(5000);return}if(isUser){$('setup').classList.add('hidden');try{const {data:{session}}=await withTimeout(sb.auth.getSession(),10000,'Kiểm tra phiên đăng nhập quá lâu.');if(session)await withTimeout(showApprovalState(),12000,'Tải trạng thái tài khoản quá lâu.')}catch(e){$('userAuthMessage').textContent=e.message+' Hãy thử tải lại trang.'}msg('MAXIM SPIN • USER');return}$('setup').classList.add('hidden');let session=null;try{const result=await withTimeout(sb.auth.getSession(),10000,'Supabase chưa phản hồi khi kiểm tra đăng nhập.');session=result.data?.session||null}catch(e){$('login').classList.remove('hidden');msg('Kết nối chậm — hãy đăng nhập hoặc tải lại');console.warn('MAXIM SPIN init:',e);return}if(session){try{await withTimeout(enterAdmin(),18000,'Tải quyền hoặc dữ liệu ADMIN quá lâu. Hãy tải lại trang.')}catch(e){$('login').classList.remove('hidden');msg('Không tải được ADMIN');console.error(e);alert(e.message)}}else{$('login').classList.remove('hidden');msg('Đăng nhập ADMIN')}}catch(e){msg('Lỗi kết nối');console.error(e);alert('Không kết nối được: '+e.message)}}
 $('userSignUp')?.addEventListener('click',async()=>{
- const username=$('userUsername').value.trim(),password=$('userPassword').value;
+ const email=$('userEmail').value.trim(),username=$('userUsername').value.trim(),password=$('userPassword').value;
+ if(!email||!/^\S+@\S+\.\S+$/.test(email))return alert('Nhập email hợp lệ để đăng ký.');
  if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))return alert('Tên tài khoản cần 3–24 ký tự, chỉ gồm chữ, số và dấu gạch dưới.');
  if(password.length<8)return alert('Mật khẩu cần ít nhất 8 ký tự.');
- const {error}=await sb.auth.signUp({email:usernameEmail(username),password,options:{data:{username}}});
+ const {error}=await sb.auth.signUp({email:email.toLowerCase(),password,options:{data:{username}}});
  if(error)return alert(error.message);
  $('userAuthMessage').textContent='Đã gửi yêu cầu đăng ký. Tài khoản cần SUPER ADMIN duyệt mới sử dụng được.';
  $('userCheckApproval').classList.remove('hidden');
 });
 $('userSignIn')?.addEventListener('click',async()=>{
- const username=$('userUsername').value.trim(),password=$('userPassword').value;
- if(!username||!password)return alert('Nhập tên tài khoản và mật khẩu.');
- const {error}=await sb.auth.signInWithPassword({email:usernameEmail(username),password});
+ const email=$('userEmail').value.trim(),password=$('userPassword').value;
+ if(!email||!password)return alert('Nhập email và mật khẩu.');
+ const {error}=await sb.auth.signInWithPassword({email:email.toLowerCase(),password});
  if(error)return alert('Không đăng nhập được: '+error.message);
  await showApprovalState();
 });
