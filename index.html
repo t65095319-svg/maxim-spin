@@ -303,15 +303,23 @@ async function load(){
  adminLoadPromise=(async()=>{
   do{
    adminLoadQueued=false;
-   const [p,g,s,t,m]=await Promise.all([
-    sb.from('participants').select('*').order('created_at'),
-    sb.from('gifts').select('*').order('created_at',{ascending:false}).limit(100),
-    sb.from('spins').select('*').order('created_at',{ascending:false}).limit(100),
-    sb.from(settingsTable()).select('value').eq('key','wheel_theme').maybeSingle(),
-    sb.from(settingsTable()).select('value').eq('key','spin_mode').maybeSingle()
-   ]);
+   let results;
+   try{
+    results=await withTimeout(Promise.all([
+     sb.from('participants').select('*').order('created_at'),
+     sb.from('gifts').select('*').order('created_at',{ascending:false}).limit(100),
+     sb.from('spins').select('*').order('created_at',{ascending:false}).limit(100),
+     sb.from(settingsTable()).select('value').eq('key','wheel_theme').maybeSingle(),
+     sb.from(settingsTable()).select('value').eq('key','spin_mode').maybeSingle()
+    ]),12000,'Máy chủ phản hồi quá lâu khi tải dữ liệu. Hãy thử TẢI LẠI.');
+   }catch(error){
+    msg(error.message||'Không tải được dữ liệu. Hãy thử lại.');
+    console.warn('MAXIM bounded data load:',error);
+    return;
+   }
+   const [p,g,s,t,m]=results;
    const err=[p,g,s,t,m].find(x=>x.error);
-   if(err){msg('Lỗi tải dữ liệu');console.error(err.error);return}
+   if(err){msg('Lỗi tải dữ liệu: '+(err.error.message||'Hãy thử tải lại.'));console.error(err.error);return}
    people=p.data||[];gifts=g.data||[];spins=s.data||[];
    if(t.data?.value?.id)applyTheme(t.data.value.id);
    spinMode=m.data?.value?.mode||'mode1';
@@ -341,7 +349,10 @@ async function showApprovalState(){
 }
 async function loadPendingUsers(){
  if(role!=='SUPER ADMIN')return;
- const {data,error}=await sb.from('user_approvals').select('user_id,username,status,created_at').eq('status','pending').order('created_at',{ascending:true});
+ let result;
+ try{result=await withTimeout(sb.from('user_approvals').select('user_id,username,status,created_at').eq('status','pending').order('created_at',{ascending:true}),10000,'Tải yêu cầu duyệt quá lâu. Hãy thử tải lại.')}
+ catch(error){$('pendingUsers').textContent=error.message||'Không tải được yêu cầu duyệt.';return}
+ const {data,error}=result;
  if(error){$('pendingUsers').textContent='Chưa cài migration duyệt tài khoản: '+error.message;return}
  $('pendingUsers').innerHTML=(data||[]).map(u=>'<div class="item"><div class="grow"><strong>'+safe(u.username)+'</strong><small>Đăng ký '+new Date(u.created_at).toLocaleString('vi-VN')+'</small></div><button data-approve-user="'+safe(u.user_id)+'">DUYỆT</button><button class="danger" data-reject-user="'+safe(u.user_id)+'">TỪ CHỐI</button></div>').join('')||'<p class="muted">Không có yêu cầu đang chờ.</p>';
 }
@@ -350,14 +361,23 @@ async function sha256Hex(value){const bytes=new TextEncoder().encode(value),hash
 function makeAccessKey(){const bytes=new Uint8Array(18);crypto.getRandomValues(bytes);return 'MAXIM-'+[...bytes].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()}
 async function loadAccessKeys(){
  if(role!=='SUPER ADMIN')return;
- const {data,error}=await sb.from('access_keys').select('id,label,is_active,max_devices,expires_at,created_at,revoked_at').order('created_at',{ascending:false});
+ let result;
+ try{result=await withTimeout(sb.from('access_keys').select('id,label,is_active,max_devices,expires_at,created_at,revoked_at').order('created_at',{ascending:false}),10000,'Tải danh sách Access Key quá lâu. Hãy thử tải lại.')}
+ catch(error){$('accessKeys').textContent=error.message||'Không tải được Access Key.';return}
+ const {data,error}=result;
  if(error){$('accessKeys').textContent='Chưa cài SQL quản lý key: '+error.message;return}
  const ids=(data||[]).map(k=>k.id);
  let devices=[];
- if(ids.length){const d=await sb.from('access_key_devices').select('id,key_id,device_hash,first_seen,last_seen').in('key_id',ids);if(d.error){$('accessKeys').textContent='Không tải được danh sách thiết bị: '+d.error.message;return}devices=d.data||[]}
+ if(ids.length){
+  let deviceResult;
+  try{deviceResult=await withTimeout(sb.from('access_key_devices').select('id,key_id,device_hash,first_seen,last_seen').in('key_id',ids),8000,'Tải danh sách thiết bị quá lâu. Hãy thử tải lại.')}
+  catch(loadError){$('accessKeys').textContent=loadError.message||'Không tải được danh sách thiết bị.';return}
+  if(deviceResult.error){$('accessKeys').textContent='Không tải được danh sách thiết bị: '+deviceResult.error.message;return}
+  devices=deviceResult.data||[];
+ }
  $('accessKeys').innerHTML=(data||[]).map(k=>{const ds=devices.filter(d=>d.key_id===k.id);return '<div class="item" style="align-items:flex-start"><div class="grow"><strong>'+safe(k.label||'Không ghi chú')+'</strong><small>'+(k.is_active?'ĐANG HOẠT ĐỘNG':'ĐÃ KHÓA')+' · '+ds.length+'/'+k.max_devices+' thiết bị · '+(k.expires_at?'Hết hạn '+new Date(k.expires_at).toLocaleDateString('vi-VN'):'Không thời hạn')+'<br>Tạo '+new Date(k.created_at).toLocaleString('vi-VN')+'</small>'+(ds.length?'<small>'+ds.map(d=>'Thiết bị • hoạt động '+new Date(d.last_seen).toLocaleString('vi-VN')).join('<br>')+'</small>':'')+'</div><div class="stack">'+(k.is_active?'<button class="danger" data-revoke-key="'+safe(k.id)+'">KHÓA KEY</button>':'<button class="secondary" data-enable-key="'+safe(k.id)+'">MỞ LẠI</button>')+(ds.length?'<button class="secondary" data-reset-devices="'+safe(k.id)+'">XÓA THIẾT BỊ</button>':'')+'</div></div>'}).join('')||'<p class="muted">Chưa có key nào.</p>';
 }
-async function enterAdmin(){await checkRole();$('setup').classList.add('hidden');$('login').classList.add('hidden');$('app').classList.remove('hidden');renderThemes();renderTikTokAccounts();await load();if(role==='SUPER ADMIN'){await loadAccessKeys();await loadPendingUsers()}subscribe()}
+async function enterAdmin(){await withTimeout(checkRole(),10000,'Kiểm tra quyền ADMIN quá lâu. Hãy thử đăng nhập lại.');$('setup').classList.add('hidden');$('login').classList.add('hidden');$('app').classList.remove('hidden');renderThemes();renderTikTokAccounts();const tasks=[load()];if(role==='SUPER ADMIN')tasks.push(loadAccessKeys(),loadPendingUsers());await Promise.all(tasks);subscribe()}
 function subscribe(){if(!sb||channels.length)return;['participants','gifts','spins',settingsTable()].forEach(table=>{const ch=sb.channel('maxim-live-'+table).on('postgres_changes',{event:'*',schema:'public',table},payload=>{if(table===settingsTable()&&payload.new?.key==='wheel_theme'&&payload.new?.value?.id)applyTheme(payload.new.value.id);scheduleRealtimeRefresh()}).subscribe();channels.push(ch)})}
 async function refreshDisplay(){if(!displayToken){$('status').textContent='THIẾU MÃ LINK LIVE';$('displayWinner').textContent='LINK LIVE CHƯA CÓ MÃ TRUY CẬP';return false}const {data,error}=await sb.rpc('maxim_get_display_data',{p_token:displayToken});if(error){$('status').textContent='LỖI TẢI DỮ LIỆU LIVE';console.error(error);return false}if(!data?.valid){$('status').textContent='LINK LIVE KHÔNG HỢP LỆ / ĐÃ THU HỒI';$('displayWinner').textContent='LIÊN KẾT ĐÃ HẾT HIỆU LỰC';return false}people=data.participants||[];spins=data.spins||[];spinMode=data.spin_mode||'mode1';if(data.theme?.id)applyTheme(data.theme.id);render();$('status').textContent='LIVE • ĐÃ ĐỒNG BỘ';return true}
 function scheduleDisplayRefresh(delay=5000){
