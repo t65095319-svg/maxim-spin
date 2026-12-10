@@ -115,6 +115,10 @@ jobs:
           assert "sb.rpc('is_admin')" in index and "sb.rpc('is_super_admin')" in index
           assert 'data-approve-user' in index and "role!=='SUPER ADMIN'" in index
           assert "await Promise.all([loadAccessKeys(),loadPendingUsers()])" in index, 'Owner refresh must reload pending USER approvals as well as access keys'
+          assert "),12000,'Máy chủ phản hồi quá lâu khi tải dữ liệu." in index, 'Main data queries must have a bounded wait'
+          assert "10000,'Tải yêu cầu duyệt quá lâu." in index, 'Pending approvals query must have a bounded wait'
+          assert "10000,'Tải danh sách Access Key quá lâu." in index, 'Access key query must have a bounded wait'
+          assert "const tasks=[load()]" in index and "tasks.push(loadAccessKeys(),loadPendingUsers())" in index, 'SUPER ADMIN startup data loads must run concurrently'
           assert "TẢI LẠI KEY & YÊU CẦU DUYỆT" in index, 'Owner refresh button must describe both refreshed lists'
           assert 'DEMO MODE' in pro and 'localStorage' in pro
           # Guarded production hardening must preserve token-based LIVE display.
