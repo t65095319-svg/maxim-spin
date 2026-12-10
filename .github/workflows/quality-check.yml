@@ -60,6 +60,10 @@ jobs:
           assert "digest(convert_to(v_token" in display and "digest(convert_to(p_token" in display
           assert "maxim_one_active_super_admin" in hardening
           assert "function scheduleDisplayRefresh" in index, 'LIVE display scheduler is missing'
+          assert 'let adminLoadPromise=null,adminLoadQueued=false,realtimeRefreshTimer=null' in index, 'Admin load coalescing state is missing'
+          assert 'function scheduleRealtimeRefresh()' in index and '},250);' in index, 'Realtime updates must be debounced'
+          assert 'if(adminLoadPromise){adminLoadQueued=true;return adminLoadPromise}' in index, 'Concurrent admin loads must be coalesced'
+          assert 'while(adminLoadQueued)' in index, 'Queued changes must trigger a final fresh load'
           assert "document.addEventListener('visibilitychange'" in index, 'LIVE display must pause/resume with tab visibility'
           assert 'scheduleDisplayRefresh(healthy?5000:10000)' in index, 'LIVE display adaptive retry is missing'
           assert 'window.setInterval(()=>refreshDisplay()' not in index, 'Unbounded LIVE polling interval must not return'
