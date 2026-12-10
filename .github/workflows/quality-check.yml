@@ -61,6 +61,9 @@ jobs:
           assert "maxim_one_active_super_admin" in hardening
           assert "function scheduleDisplayRefresh" in index, 'LIVE display scheduler is missing'
           assert 'async function withButtonLock(button,action)' in index, 'Auth action duplicate-submit guard is missing'
+          assert 'const deadline=Date.now()+12000' in index, 'Supabase CDN fallback must have a 12-second total deadline'
+          assert 'Math.min(7000,Math.max(1,deadline-Date.now()))' in index, 'Supabase CDN attempts must respect the remaining total deadline'
+          assert 'if(current!==attempt||settled)return' in index, 'Stale CDN script callbacks must not race fallback attempts'
           for button_id in ('userSignUp','userSignIn','signIn'):
               assert f"withButtonLock($('{button_id}')" in index, f'{button_id} must prevent duplicate auth submissions'
           assert 'let adminLoadPromise=null,adminLoadQueued=false,realtimeRefreshTimer=null' in index, 'Admin load coalescing state is missing'
