@@ -59,6 +59,14 @@ jobs:
           assert "function safeImageUrl" in index and "u.protocol==='https:'" in index
           assert "digest(convert_to(v_token" in display and "digest(convert_to(p_token" in display
           assert "maxim_one_active_super_admin" in hardening
+          assert "function scheduleDisplayRefresh" in index, 'LIVE display scheduler is missing'
+          assert 'let adminLoadPromise=null,adminLoadQueued=false,realtimeRefreshTimer=null' in index, 'Admin load coalescing state is missing'
+          assert 'function scheduleRealtimeRefresh()' in index and '},250);' in index, 'Realtime updates must be debounced'
+          assert 'if(adminLoadPromise){adminLoadQueued=true;return adminLoadPromise}' in index, 'Concurrent admin loads must be coalesced'
+          assert 'while(adminLoadQueued)' in index, 'Queued changes must trigger a final fresh load'
+          assert "document.addEventListener('visibilitychange'" in index, 'LIVE display must pause/resume with tab visibility'
+          assert 'scheduleDisplayRefresh(healthy?5000:10000)' in index, 'LIVE display adaptive retry is missing'
+          assert 'window.setInterval(()=>refreshDisplay()' not in index, 'Unbounded LIVE polling interval must not return'
           config=Path('config.js').read_text(encoding='utf-8').lower()
           secret_assignment = r"""window\.[a-z0-9_]+\s*=\s*[\"'](?:service_role|sb_secret)"""
           assert not any(re.search(secret_assignment, line) for line in config.splitlines()), 'Secret key assignment found in config.js'
@@ -122,6 +130,7 @@ jobs:
           assert 'drop table' not in live_patch and 'delete from' not in live_patch
           guide=Path('HUONG_DAN.txt').read_text(encoding='utf-8')
           assert r'\n-' not in guide, 'Guide contains literal escaped newline sequences'
+          assert 'đồng bộ khoảng mỗi 5 giây' in guide and 'mỗi 3 giây' not in guide, 'LIVE sync documentation is stale'
           spin_handler=index.split("$('spin')?.addEventListener('click'",1)[-1].split("$('showPrank')",1)[0]
           assert 'finally{' in spin_handler and 'busy=false' in spin_handler
           assert spin_handler.index('busy=false') > spin_handler.index('maxim_complete_mode3_spin'), 'Spin lock released before server transaction completes'

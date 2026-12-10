@@ -50,7 +50,7 @@ CẢNH BÁO LIVE DISPLAY
 
 - Sau khi chạy display_share_setup.sql, đăng nhập ADMIN và bấm TẠO / LÀM MỚI LINK LIVE để sinh URL có token riêng.
 - Link cũ không có token sẽ không tải dữ liệu. Tạo link mới sẽ vô hiệu hóa link cũ; nút THU HỒI LINK sẽ chặn quyền xem.
-- Token là thông tin riêng tư: chỉ gửi cho người cần xem. Màn hình LIVE chỉ đọc dữ liệu và tự đồng bộ khoảng mỗi 3 giây.
+- Token là thông tin riêng tư: chỉ gửi cho người cần xem. Màn hình LIVE chỉ đọc dữ liệu, tự đồng bộ khoảng mỗi 5 giây khi hoạt động bình thường, giãn lên 10 giây khi lỗi và tạm dừng khi tab bị ẩn; khi mở lại tab, đồng bộ ngay.
 
 CẢNH BÁO VẬN HÀNH
 - Chạy migration trong SQL Editor là thao tác trên database thật. Đọc đúng file mới nhất trên GitHub trước khi chạy.

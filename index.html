@@ -260,6 +260,7 @@ const themes=[
 {id:'mono',name:'Minimal Mono',group:'Tối giản',colors:['#e5e7eb','#9ca3af','#6b7280','#374151'],bg:'#090b0f',accent:'#e5e7eb'}
 ];
 let sb=null,people=[],gifts=[],spins=[],angle=0,busy=false,currentTheme='cyber',role='admin',channels=[],spinMode='mode1';
+let displayRefreshTimer=null,displayRefreshInFlight=false;
 function safeGet(key,fallback=''){try{return localStorage.getItem(key)??fallback}catch(e){console.warn('Storage unavailable:',e);return fallback}}
 function safeSet(key,value){try{localStorage.setItem(key,value);return true}catch(e){console.warn('Storage unavailable:',e);return false}}
 let uiMode=safeGet('maxim_ui_mode','normal');
@@ -295,7 +296,38 @@ if($('history'))$('history').innerHTML=spins.slice(0,15).map(s=>'<div class="ite
 if($('prankTarget'))$('prankTarget').innerHTML='<option value="">Chọn người để troll...</option>'+people.map(p=>'<option value="'+safe(p.id)+'">'+safe(p.name)+' ('+safe(p.tiktok_id||'')+')</option>').join('');
 if($('displayWinner')&&spins.length){const s=spins[0],clear=s.winner_name==='__CLEAR_PRANK__';$('displayWinner').textContent=clear?'ĐANG CHỜ VÒNG QUAY...':(s.is_prank?'🎭 ':'🏆 ')+s.winner_name;$('displayResultTag').textContent=clear?'CHẾ ĐỘ TROLL ĐÃ TẮT':(s.is_prank?'KẾT QUẢ TROLL — KHÔNG PHẢI KẾT QUẢ THẬT':'KẾT QUẢ QUAY NGẪU NHIÊN')}
 }
-async function load(){if(!sb)return;const [p,g,s,t,m]=await Promise.all([sb.from('participants').select('*').order('created_at'),sb.from('gifts').select('*').order('created_at',{ascending:false}).limit(100),sb.from('spins').select('*').order('created_at',{ascending:false}).limit(100),sb.from(settingsTable()).select('value').eq('key','wheel_theme').maybeSingle(),sb.from(settingsTable()).select('value').eq('key','spin_mode').maybeSingle()]);const err=[p,g,s,t,m].find(x=>x.error);if(err){msg('Lỗi tải dữ liệu');console.error(err.error);return}people=p.data||[];gifts=g.data||[];spins=s.data||[];if(t.data?.value?.id)applyTheme(t.data.value.id);spinMode=m.data?.value?.mode||'mode1';if($('spinMode'))$('spinMode').value=spinMode;render();msg('Đã đồng bộ máy chủ')}
+let adminLoadPromise=null,adminLoadQueued=false,realtimeRefreshTimer=null;
+async function load(){
+ if(!sb)return;
+ if(adminLoadPromise){adminLoadQueued=true;return adminLoadPromise}
+ adminLoadPromise=(async()=>{
+  do{
+   adminLoadQueued=false;
+   const [p,g,s,t,m]=await Promise.all([
+    sb.from('participants').select('*').order('created_at'),
+    sb.from('gifts').select('*').order('created_at',{ascending:false}).limit(100),
+    sb.from('spins').select('*').order('created_at',{ascending:false}).limit(100),
+    sb.from(settingsTable()).select('value').eq('key','wheel_theme').maybeSingle(),
+    sb.from(settingsTable()).select('value').eq('key','spin_mode').maybeSingle()
+   ]);
+   const err=[p,g,s,t,m].find(x=>x.error);
+   if(err){msg('Lỗi tải dữ liệu');console.error(err.error);return}
+   people=p.data||[];gifts=g.data||[];spins=s.data||[];
+   if(t.data?.value?.id)applyTheme(t.data.value.id);
+   spinMode=m.data?.value?.mode||'mode1';
+   if($('spinMode'))$('spinMode').value=spinMode;
+   render();msg('Đã đồng bộ máy chủ');
+  }while(adminLoadQueued);
+ })();
+ try{await adminLoadPromise}finally{adminLoadPromise=null}
+}
+function scheduleRealtimeRefresh(){
+ if(realtimeRefreshTimer!==null)clearTimeout(realtimeRefreshTimer);
+ realtimeRefreshTimer=window.setTimeout(()=>{
+  realtimeRefreshTimer=null;
+  load().catch(error=>console.error('MAXIM realtime refresh failed:',error));
+ },250);
+}
 async function checkRole(){const [a,s]=await Promise.all([sb.rpc('is_admin'),sb.rpc('is_super_admin')]);if(a.error||s.error)throw new Error('Chưa kiểm tra được quyền ADMIN. Hãy cập nhật SQL phân quyền trước khi sử dụng.');if(a.data!==true&&s.data!==true)throw new Error('Tài khoản này chưa được cấp quyền ADMIN.');role=s.data===true?'SUPER ADMIN':'ADMIN';$('roleLabel').textContent='MAXIM SPIN • '+role;if($('ownerSettings'))$('ownerSettings').classList.toggle('hidden',role!=='SUPER ADMIN');return true}
 
 
@@ -327,11 +359,33 @@ async function loadAccessKeys(){
  $('accessKeys').innerHTML=(data||[]).map(k=>{const ds=devices.filter(d=>d.key_id===k.id);return '<div class="item" style="align-items:flex-start"><div class="grow"><strong>'+safe(k.label||'Không ghi chú')+'</strong><small>'+(k.is_active?'ĐANG HOẠT ĐỘNG':'ĐÃ KHÓA')+' · '+ds.length+'/'+k.max_devices+' thiết bị · '+(k.expires_at?'Hết hạn '+new Date(k.expires_at).toLocaleDateString('vi-VN'):'Không thời hạn')+'<br>Tạo '+new Date(k.created_at).toLocaleString('vi-VN')+'</small>'+(ds.length?'<small>'+ds.map(d=>'Thiết bị • hoạt động '+new Date(d.last_seen).toLocaleString('vi-VN')).join('<br>')+'</small>':'')+'</div><div class="stack">'+(k.is_active?'<button class="danger" data-revoke-key="'+safe(k.id)+'">KHÓA KEY</button>':'<button class="secondary" data-enable-key="'+safe(k.id)+'">MỞ LẠI</button>')+(ds.length?'<button class="secondary" data-reset-devices="'+safe(k.id)+'">XÓA THIẾT BỊ</button>':'')+'</div></div>'}).join('')||'<p class="muted">Chưa có key nào.</p>';
 }
 async function enterAdmin(){await checkRole();$('setup').classList.add('hidden');$('login').classList.add('hidden');$('app').classList.remove('hidden');renderThemes();renderTikTokAccounts();await load();if(role==='SUPER ADMIN'){await loadAccessKeys();await loadPendingUsers()}subscribe()}
-function subscribe(){if(!sb||channels.length)return;['participants','gifts','spins',settingsTable()].forEach(table=>{const ch=sb.channel('maxim-live-'+table).on('postgres_changes',{event:'*',schema:'public',table},payload=>{if(table===settingsTable()&&payload.new?.key==='wheel_theme'&&payload.new?.value?.id)applyTheme(payload.new.value.id);load()}).subscribe();channels.push(ch)})}
-async function refreshDisplay(){if(!displayToken){$('status').textContent='THIẾU MÃ LINK LIVE';$('displayWinner').textContent='LINK LIVE CHƯA CÓ MÃ TRUY CẬP';return}const {data,error}=await sb.rpc('maxim_get_display_data',{p_token:displayToken});if(error){$('status').textContent='LỖI TẢI DỮ LIỆU LIVE';console.error(error);return}if(!data?.valid){$('status').textContent='LINK LIVE KHÔNG HỢP LỆ / ĐÃ THU HỒI';$('displayWinner').textContent='LIÊN KẾT ĐÃ HẾT HIỆU LỰC';return}people=data.participants||[];spins=data.spins||[];spinMode=data.spin_mode||'mode1';if(data.theme?.id)applyTheme(data.theme.id);render();$('status').textContent='LIVE • ĐÃ ĐỒNG BỘ'}
+function subscribe(){if(!sb||channels.length)return;['participants','gifts','spins',settingsTable()].forEach(table=>{const ch=sb.channel('maxim-live-'+table).on('postgres_changes',{event:'*',schema:'public',table},payload=>{if(table===settingsTable()&&payload.new?.key==='wheel_theme'&&payload.new?.value?.id)applyTheme(payload.new.value.id);scheduleRealtimeRefresh()}).subscribe();channels.push(ch)})}
+async function refreshDisplay(){if(!displayToken){$('status').textContent='THIẾU MÃ LINK LIVE';$('displayWinner').textContent='LINK LIVE CHƯA CÓ MÃ TRUY CẬP';return false}const {data,error}=await sb.rpc('maxim_get_display_data',{p_token:displayToken});if(error){$('status').textContent='LỖI TẢI DỮ LIỆU LIVE';console.error(error);return false}if(!data?.valid){$('status').textContent='LINK LIVE KHÔNG HỢP LỆ / ĐÃ THU HỒI';$('displayWinner').textContent='LIÊN KẾT ĐÃ HẾT HIỆU LỰC';return false}people=data.participants||[];spins=data.spins||[];spinMode=data.spin_mode||'mode1';if(data.theme?.id)applyTheme(data.theme.id);render();$('status').textContent='LIVE • ĐÃ ĐỒNG BỘ';return true}
+function scheduleDisplayRefresh(delay=5000){
+ if(!isDisplay)return;
+ if(displayRefreshTimer!==null){clearTimeout(displayRefreshTimer);displayRefreshTimer=null}
+ if(document.hidden)return;
+ displayRefreshTimer=window.setTimeout(async()=>{
+  displayRefreshTimer=null;
+  if(document.hidden)return;
+  if(displayRefreshInFlight){scheduleDisplayRefresh(1000);return}
+  displayRefreshInFlight=true;
+  let healthy=false;
+  try{healthy=await refreshDisplay()===true}
+  catch(error){console.warn('MAXIM LIVE sync:',error)}
+  finally{displayRefreshInFlight=false;scheduleDisplayRefresh(healthy?5000:10000)}
+ },Math.max(0,delay));
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!isDisplay)return;
+ if(document.hidden){
+  if(displayRefreshTimer!==null)clearTimeout(displayRefreshTimer);
+  displayRefreshTimer=null;
+ }else scheduleDisplayRefresh(0);
+});
 function withTimeout(promise,ms,label){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error(label||'Kết nối quá thời gian chờ.')),ms);Promise.resolve(promise).then(value=>{clearTimeout(timer);resolve(value)},error=>{clearTimeout(timer);reject(error)})})}
 function loadSupabaseSdk(){if(window.supabase?.createClient)return Promise.resolve();const urls=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://unpkg.com/@supabase/supabase-js@2'];return new Promise((resolve,reject)=>{let index=0;const tryNext=()=>{if(window.supabase?.createClient)return resolve();if(index>=urls.length)return reject(new Error('Không tải được thư viện Supabase từ hai CDN. Kiểm tra kết nối mạng hoặc bộ chặn quảng cáo.'));const script=document.createElement('script');script.src=urls[index++];script.async=true;const timer=setTimeout(()=>{script.remove();tryNext()},10000);script.onload=()=>{clearTimeout(timer);window.supabase?.createClient?resolve():tryNext()};script.onerror=()=>{clearTimeout(timer);script.remove();tryNext()};document.head.appendChild(script)};tryNext()})}
-async function init(url,key){try{msg('Đang tải thư viện kết nối...');await loadSupabaseSdk();msg('Đang kết nối máy chủ...');sb=window.supabase.createClient(url,key);if(isDisplay){renderThemes();await withTimeout(refreshDisplay(),12000,'Máy chủ phản hồi chậm.');window.setInterval(()=>refreshDisplay().catch(e=>console.error(e)),3000);return}if(isUser){$('setup').classList.add('hidden');try{const {data:{session}}=await withTimeout(sb.auth.getSession(),10000,'Kiểm tra phiên đăng nhập quá lâu.');if(session)await withTimeout(showApprovalState(),12000,'Tải trạng thái tài khoản quá lâu.')}catch(e){$('userAuthMessage').textContent=e.message+' Hãy thử tải lại trang.'}msg('MAXIM SPIN • USER');return}$('setup').classList.add('hidden');let session=null;try{const result=await withTimeout(sb.auth.getSession(),10000,'Supabase chưa phản hồi khi kiểm tra đăng nhập.');session=result.data?.session||null}catch(e){$('login').classList.remove('hidden');msg('Kết nối chậm — hãy đăng nhập hoặc tải lại');console.warn('MAXIM SPIN init:',e);return}if(session){try{await withTimeout(enterAdmin(),18000,'Tải quyền hoặc dữ liệu ADMIN quá lâu. Hãy tải lại trang.')}catch(e){$('login').classList.remove('hidden');msg('Không tải được ADMIN');console.error(e);alert(e.message)}}else{$('login').classList.remove('hidden');msg('Đăng nhập ADMIN')}}catch(e){msg('Lỗi kết nối');console.error(e);alert('Không kết nối được: '+e.message)}}
+async function init(url,key){try{msg('Đang tải thư viện kết nối...');await loadSupabaseSdk();msg('Đang kết nối máy chủ...');sb=window.supabase.createClient(url,key);if(isDisplay){renderThemes();await withTimeout(refreshDisplay(),12000,'Máy chủ phản hồi chậm.');scheduleDisplayRefresh(5000);return}if(isUser){$('setup').classList.add('hidden');try{const {data:{session}}=await withTimeout(sb.auth.getSession(),10000,'Kiểm tra phiên đăng nhập quá lâu.');if(session)await withTimeout(showApprovalState(),12000,'Tải trạng thái tài khoản quá lâu.')}catch(e){$('userAuthMessage').textContent=e.message+' Hãy thử tải lại trang.'}msg('MAXIM SPIN • USER');return}$('setup').classList.add('hidden');let session=null;try{const result=await withTimeout(sb.auth.getSession(),10000,'Supabase chưa phản hồi khi kiểm tra đăng nhập.');session=result.data?.session||null}catch(e){$('login').classList.remove('hidden');msg('Kết nối chậm — hãy đăng nhập hoặc tải lại');console.warn('MAXIM SPIN init:',e);return}if(session){try{await withTimeout(enterAdmin(),18000,'Tải quyền hoặc dữ liệu ADMIN quá lâu. Hãy tải lại trang.')}catch(e){$('login').classList.remove('hidden');msg('Không tải được ADMIN');console.error(e);alert(e.message)}}else{$('login').classList.remove('hidden');msg('Đăng nhập ADMIN')}}catch(e){msg('Lỗi kết nối');console.error(e);alert('Không kết nối được: '+e.message)}}
 $('userSignUp')?.addEventListener('click',async()=>{
  const username=$('userUsername').value.trim(),password=$('userPassword').value;
  if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))return alert('Tên tài khoản cần 3–24 ký tự, chỉ gồm chữ, số và dấu gạch dưới.');
