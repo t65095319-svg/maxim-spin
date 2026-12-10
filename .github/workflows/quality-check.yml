@@ -114,6 +114,8 @@ jobs:
           assert 'id="toggleAdminPassword"' in index and 'toggleAdminPassword' in index
           assert "sb.rpc('is_admin')" in index and "sb.rpc('is_super_admin')" in index
           assert 'data-approve-user' in index and "role!=='SUPER ADMIN'" in index
+          assert "await Promise.all([loadAccessKeys(),loadPendingUsers()])" in index, 'Owner refresh must reload pending USER approvals as well as access keys'
+          assert "TẢI LẠI KEY & YÊU CẦU DUYỆT" in index, 'Owner refresh button must describe both refreshed lists'
           assert 'DEMO MODE' in pro and 'localStorage' in pro
           # Guarded production hardening must preserve token-based LIVE display.
           audit=Path('database_security_audit.sql').read_text(encoding='utf-8').lower()

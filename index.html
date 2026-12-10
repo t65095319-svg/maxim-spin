@@ -175,7 +175,7 @@ body.ui-mystic.ui-animation .hub{animation:maximHub 4s ease-in-out infinite}
 <div class="mode-box"><input id="keyLabel" placeholder="Tên người dùng / ghi chú"><input id="keyMaxDevices" type="number" min="1" max="20" value="1" placeholder="Số thiết bị tối đa"></div>
 <div class="mode-box"><input id="keyExpiry" type="date"><button id="createAccessKey">TẠO ACCESS KEY</button></div>
 <div id="newAccessKey" class="muted"></div>
-<div class="row"><button class="secondary" id="refreshAccessKeys">TẢI DANH SÁCH KEY & NGƯỜI DÙNG</button></div>
+<div class="row"><button class="secondary" id="refreshAccessKeys">TẢI LẠI KEY & YÊU CẦU DUYỆT</button></div>
 <div id="accessKeys" class="list"></div>
 <h3>🛡️ YÊU CẦU ĐĂNG KÝ CHỜ DUYỆT</h3><div id="pendingUsers" class="list"></div>
 <p class="muted">Key bị thu hồi sẽ bị từ chối ở lần xác thực tiếp theo. Có thể đặt giới hạn thiết bị và ngày hết hạn. Muốn khóa phiên đang mở tức thì, ứng dụng phải kiểm tra key định kỳ.</p>
@@ -516,7 +516,19 @@ $('createAccessKey')?.addEventListener('click',async()=>{
  $('copyNewKey')?.addEventListener('click',()=>navigator.clipboard.writeText(raw));
  $('keyLabel').value='';await loadAccessKeys();
 });
-$('refreshAccessKeys')?.addEventListener('click',loadAccessKeys);
+$('refreshAccessKeys')?.addEventListener('click',async()=>{
+ const button=$('refreshAccessKeys');
+ if(!button||button.disabled)return;
+ const label=button.textContent;
+ button.disabled=true;
+ button.textContent='ĐANG TẢI DANH SÁCH...';
+ try{
+  await Promise.all([loadAccessKeys(),loadPendingUsers()]);
+ }finally{
+  button.disabled=false;
+  button.textContent=label;
+ }
+});
 $('accessKeys')?.addEventListener('click',async e=>{
  const id=e.target.dataset.revokeKey;if(!id||role!=='SUPER ADMIN')return;
  if(!confirm('Khóa key này? Người dùng sẽ không thể xác thực key ở lần kiểm tra tiếp theo.'))return;
