@@ -130,6 +130,9 @@ jobs:
 
           # Admin password visibility is present; role is verified from Supabase RPC, not UI input.
           assert 'id="toggleAdminPassword"' in index and 'toggleAdminPassword' in index
+          assert 'id="adminForgotPassword"' in index and 'resetPasswordForEmail' in index and 'redirectTo' in index, 'ADMIN password recovery request flow is missing'
+          assert "event==='PASSWORD_RECOVERY'" in index and 'id="adminRecovery"' in index, 'ADMIN recovery callback UI is missing'
+          assert 'sb.auth.updateUser({password:newPassword})' in index and 'confirmPassword' in index, 'ADMIN recovery password update and confirmation are missing'
           assert "sb.rpc('is_admin')" in index and "sb.rpc('is_super_admin')" in index
           assert 'data-approve-user' in index and "role!=='SUPER ADMIN'" in index
           assert "await Promise.all([loadAccessKeys(),loadPendingUsers()])" in index, 'Owner refresh must reload pending USER approvals as well as access keys'
